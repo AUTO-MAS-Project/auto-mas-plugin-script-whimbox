@@ -64,6 +64,7 @@ from .contracts import (
     IRunResultParser,
     WhimboxRunEvent,
 )
+from .history import FailureReplay, save_history
 from .tools.feed import LoguruFileFeed, build_log_path_resolver, parse_log_timestamp
 from .tools.launcher import EmbeddedPythonLauncher, find_upstream_pids
 from .tools.marker import WhimboxMarkerParser, is_benign_marker
@@ -136,7 +137,7 @@ class AutoProxyTask(AutoProxyWorker):
         if not isinstance(config, WhimboxUserConfig):
             raise TypeError("奇想盒执行器需要已锁定的奇想盒账号配置")
         self.script_config = expander.script_config
-        self.history = expander.history
+        self._replay = FailureReplay()
         self.cur_user_item = user
         self.cur_user_config = config
         self.cur_user_uid = config.uid
@@ -280,6 +281,7 @@ class AutoProxyTask(AutoProxyWorker):
         for i in range(run_limit):
             if self.run_book:
                 break
+            self._replay.started = False
             logger.info(
                 f"账号 {self.cur_user_item.info.name} - 尝试次数: {i + 1}/{run_limit}"
             )
@@ -300,6 +302,7 @@ class AutoProxyTask(AutoProxyWorker):
             self.wait_event.clear()
             self.feed = self._feed_factory(self._on_run_event)
             await self.launcher.spawn()
+            self._replay.started = True
             # 启动稍作等待再盯日志：文件 sink 在进程初始化后才创建
             await asyncio.sleep(1)
             await self.feed.start(log_start_time)
@@ -323,7 +326,18 @@ class AutoProxyTask(AutoProxyWorker):
             await self.script_info.set_log(
                 f"{self.cur_user_log.info.status}\n正在中止相关程序"
             )
-            await self.launcher.terminate()
+            # 重试策略见 _should_retry：上游连着给出同一个结论时收口，不把整条
+            # 一条龙再跑一遍（含重启游戏）；用户按提示处理后可手动重新运行
+            reason = self.cur_user_log.info.status
+            same_reason = reason != "" and reason == self._last_failure_reason
+            self._last_failure_reason = reason
+            retryable = _should_retry(
+                self.last_verdict_status, same_reason_as_last=same_reason
+            )
+            async with self._replay_before_stop(
+                final=i + 1 == run_limit or not retryable
+            ):
+                await self.launcher.terminate()
             try:
                 await Notify.send_notice(
                     LocalNotice(
@@ -336,14 +350,7 @@ class AutoProxyTask(AutoProxyWorker):
             except Exception:
                 pass
 
-            # 重试策略见 _should_retry：上游连着给出同一个结论时收口，不把整条
-            # 一条龙再跑一遍（含重启游戏）；用户按提示处理后可手动重新运行
-            reason = self.cur_user_log.info.status
-            same_reason = reason != "" and reason == self._last_failure_reason
-            self._last_failure_reason = reason
-            if not _should_retry(
-                self.last_verdict_status, same_reason_as_last=same_reason
-            ):
+            if not retryable:
                 await self.script_info.append_log(
                     f"\n{reason}\n不再自动重试（同一失败原因已连续出现）"
                     "\n请按提示处理后重新运行"
@@ -579,16 +586,18 @@ class AutoProxyTask(AutoProxyWorker):
                 with suppress(Exception):
                     await self.feed.stop()
 
+    def _replay_before_stop(self, *, final: bool = True):
+        return self._replay.before_stop(
+            failed=final
+            and self._replay.started
+            and not self.run_book
+            and not self.stopped_manually
+            and self.script_config.Run.failure_replay_enabled
+        )
+
     async def finish(self):
         if not self._started_run:
             return
-        self.history.begin_user_history_capture(
-            self.script_info,
-            self.cur_user_item,
-            failed=bool(self.cur_user_item.logs)
-            and not self.run_book
-            and not self.stopped_manually,
-        )
 
         cleanup_complete = False
         try:
@@ -596,7 +605,8 @@ class AutoProxyTask(AutoProxyWorker):
             try:
                 await self._stop_monitoring()
             finally:
-                await self.launcher.terminate()
+                async with self._replay_before_stop():
+                    await self.launcher.terminate()
                 if self.use_mas_config:
                     await self.config_surface.restore_pending_overlay(
                         finishing_run=True
@@ -644,12 +654,9 @@ class AutoProxyTask(AutoProxyWorker):
             )
 
         if history_records:
-            await self.history.save_user_history(
-                history_records,
-                script=self.script_info,
-                user=self.cur_user_item,
-                log_warning=logger.opt(exception=True).warning,
-            )
+            if not self.stopped_manually:
+                self._replay.attach(history_records)
+            await save_history(history_records)
 
         if history_records:
             try:

@@ -217,5 +217,7 @@
   "plugins.whimbox_adapter.configError.script": "请指定奇想盒托管",
   "plugins.whimbox_adapter.configError.unknown": "未知",
   "plugins.whimbox_adapter.panel.tasks.skip": "不做",
-  "plugins.whimbox_adapter.panel.tasks.most": "数量最多的材料"
+  "plugins.whimbox_adapter.panel.tasks.most": "数量最多的材料",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.label": "OBS 失败回放",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.tip": "仅在本托管的账号最终失败时保存回放。需在工具箱中配置并启用「OBS 失败回放」。"
 }

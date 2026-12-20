@@ -50,9 +50,6 @@ async def runtime(tmp_path, *, mode="AutoProxy"):
     await script.users.commit()
     await root.set_current_index(0)
     expander = WhimboxManager(script, config)
-    expander.history = SimpleNamespace(
-        begin_user_history_capture=lambda *a, **k: None, save_user_history=AsyncMock()
-    )
     return expander, script.users[user_id], config.users[uid]
 
 
@@ -63,6 +60,9 @@ async def runtime(tmp_path, *, mode="AutoProxy"):
 async def test_proxy_result_or_cancel_restores_before_releasing_user_lock(
     tmp_path, tmp_path_factory, monkeypatch, case
 ):
+    from auto_mas_core import History
+
+    monkeypatch.setattr(History, "record", AsyncMock())
     cancel = case == "cancel"
     expander, user, config = await runtime(tmp_path_factory.mktemp("whimbox-install"))
     from whimbox_adapter import auto_proxy, manager
@@ -165,7 +165,7 @@ async def test_proxy_result_or_cancel_restores_before_releasing_user_lock(
         assert user.info.status == "异常"
         return
     assert worker.error is None
-    expander.history.save_user_history.assert_awaited_once()
+    History.record.assert_awaited_once()
     assert user.info.status == ("已取消" if cancel else "完成")
     assert config.Data.ProxyTimes == (0 if cancel else 1)
     assert config.info.remained_day == (5 if cancel else 4)

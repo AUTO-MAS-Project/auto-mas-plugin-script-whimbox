@@ -217,5 +217,7 @@
   "plugins.whimbox_adapter.configError.script": "請指定奇想盒託管",
   "plugins.whimbox_adapter.configError.unknown": "未知",
   "plugins.whimbox_adapter.panel.tasks.skip": "不執行",
-  "plugins.whimbox_adapter.panel.tasks.most": "數量最多的材料"
+  "plugins.whimbox_adapter.panel.tasks.most": "數量最多的材料",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.label": "OBS 失敗重播",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.tip": "僅在此託管的帳號最終失敗時儲存重播。請先在工具箱中設定並啟用「OBS 失敗重播」。"
 }

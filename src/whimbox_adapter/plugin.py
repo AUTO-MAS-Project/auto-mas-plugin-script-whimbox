@@ -15,6 +15,7 @@ router.include_router(task_router, prefix="/api/plugin/whimbox_adapter")
 
 
 class Plugin(ScriptAdapterPlugin):
+    wants = ("obs.save_replay",)
     script_type_key = "Whimbox"
     api_router = router
     decl = ScriptTypeDecl(

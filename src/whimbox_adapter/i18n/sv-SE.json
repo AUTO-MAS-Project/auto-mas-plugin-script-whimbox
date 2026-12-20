@@ -217,5 +217,7 @@
   "plugins.whimbox_adapter.configError.script": "Välj ett Whimbox-skript.",
   "plugins.whimbox_adapter.configError.unknown": "Okänd",
   "plugins.whimbox_adapter.panel.tasks.skip": "Hoppa över",
-  "plugins.whimbox_adapter.panel.tasks.most": "Materialet med störst lager"
+  "plugins.whimbox_adapter.panel.tasks.most": "Materialet med störst lager",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.label": "OBS-repris vid fel",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.tip": "Spara en repris endast när ett konto i den här konfigurationen misslyckas efter sista försöket. Konfigurera och aktivera OBS i verktygslådan först."
 }

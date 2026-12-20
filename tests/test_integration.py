@@ -305,9 +305,11 @@ async def test_public_crud_restore_and_plugin_capabilities(
         schema = app.openapi()["components"]["schemas"]
         assert "WhimboxConfig" in schema and "WhimboxUserConfig" in schema
         assert Adapter.decl.activity_game == "infinitynikki"
-        from app.core.mcp import included_operations
-
+        operation = app.openapi()["paths"][
+            "/api/plugin/whimbox_adapter/whimbox/task-catalog"
+        ]["get"]
         assert (
-            "get_whimbox_task_catalog_api_api_scripts_whimbox_task_catalog_get"
-            in included_operations(app)
+            operation["operationId"]
+            == "get_whimbox_task_catalog_api_api_scripts_whimbox_task_catalog_get"
         )
+        assert operation["x-auto-mas-mcp"] is True

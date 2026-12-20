@@ -217,5 +217,7 @@
   "plugins.whimbox_adapter.configError.script": "Wählen Sie ein Whimbox-Skript aus.",
   "plugins.whimbox_adapter.configError.unknown": "Unbekannt",
   "plugins.whimbox_adapter.panel.tasks.skip": "Überspringen",
-  "plugins.whimbox_adapter.panel.tasks.most": "Material mit dem höchsten Bestand"
+  "plugins.whimbox_adapter.panel.tasks.most": "Material mit dem höchsten Bestand",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.label": "OBS-Wiederholung bei Fehlern",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.tip": "Speichert für diese Konfiguration nur beim endgültigen Fehlschlag eines Kontos ein Replay. Zuerst das OBS-Plugin in der Werkzeugkiste einrichten und aktivieren."
 }

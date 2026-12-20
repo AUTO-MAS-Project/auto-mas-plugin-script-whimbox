@@ -217,5 +217,7 @@
   "plugins.whimbox_adapter.configError.script": "Select a Whimbox script.",
   "plugins.whimbox_adapter.configError.unknown": "Unknown",
   "plugins.whimbox_adapter.panel.tasks.skip": "Skip",
-  "plugins.whimbox_adapter.panel.tasks.most": "Most abundant material"
+  "plugins.whimbox_adapter.panel.tasks.most": "Most abundant material",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.label": "OBS Failure Replay",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.tip": "Save a replay only after the final failure of an account in this configuration. Set up and enable OBS Failure Replay in the toolbox first."
 }

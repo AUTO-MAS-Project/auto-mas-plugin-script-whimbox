@@ -217,5 +217,7 @@
   "plugins.whimbox_adapter.configError.script": "奇想盒のスクリプトを選択してください。",
   "plugins.whimbox_adapter.configError.unknown": "不明",
   "plugins.whimbox_adapter.panel.tasks.skip": "スキップ",
-  "plugins.whimbox_adapter.panel.tasks.most": "所持数が最も多い素材"
+  "plugins.whimbox_adapter.panel.tasks.most": "所持数が最も多い素材",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.label": "OBS 失敗時のリプレイ",
+  "plugins.whimbox_adapter.script.config.Run.failure_replay_enabled.tip": "この設定のアカウントで最終的に失敗した場合のみリプレイを保存します。先にツールボックスで OBS リプレイを設定し、有効にしてください。"
 }

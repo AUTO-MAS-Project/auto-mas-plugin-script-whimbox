@@ -214,6 +214,9 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
       }
 
       function renderRun() {
+        const replay = panel.groups.value.find(group => group.name === 'Run')
+          ?.hints.find(hint => hint.field === 'failure_replay_enabled')
+        const label = panel.t('script.config.Run.failure_replay_enabled.label')
         return section('run', () => [
           row(() => column(8, () => runNumber('HardTimeLimit', 1, h(antd.Space, { size: 'small' }, {
             default: () => [
@@ -238,6 +241,14 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
               onChange: value => void save('Run', 'UseAdmin', value),
             }))),
           ]),
+          replay && item('Run', 'failure_replay_enabled',
+            fieldLabel(label, panel.t('script.config.Run.failure_replay_enabled.tip')),
+            h(antd.Switch, {
+              'aria-label': label,
+              checked: read('Run', 'failure_replay_enabled') === true,
+              disabled: disabled.value || !replay.editable,
+              onChange: value => void save('Run', 'failure_replay_enabled', value),
+            })),
         ])
       }
 
