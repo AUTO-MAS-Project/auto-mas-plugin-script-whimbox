@@ -35,14 +35,14 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
         return info?.mode === 'native' && !info.if_quick_config
       })
       const disabled = computed(() => nativeOnly.value || panel.locked.value || panel.busy.value || savingStep.value)
-      const task = computed(() => panel.values.value.Task || {})
-      const options = computed(() => nativeOnly.value ? {} : mergeOptions(task.value.Options, pendingOptions.value ?? []))
-      const stepsEnabled = computed(() => nativeOnly.value ? {} : parseJson(task.value.Tasks, {}))
+      const task = computed(() => panel.values.value.task || {})
+      const options = computed(() => nativeOnly.value ? {} : mergeOptions(task.value.options, pendingOptions.value ?? []))
+      const stepsEnabled = computed(() => nativeOnly.value ? {} : parseJson(task.value.tasks, {}))
       let attempt
 
-      async function write(field, value, phase = panel.editPhase ?? 'commit', group = 'Task') {
+      async function write(field, value, phase = panel.editPhase ?? 'commit', group = 'task') {
         // 未交接的选项由下方的重试提示处理。
-        const report = phase === 'commit' || field !== 'Options'
+        const report = phase === 'commit' || field !== 'options'
         try {
           const result = await panel.saveConfig([{ group, field, value }], phase)
           if (!result.ok && report) panel.notify('error', result.message || t('panel.tasks.saveFailed'))
@@ -59,7 +59,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
         try {
           const next = { ...stepsEnabled.value, [key]: value }
           if (value === null) delete next[key]
-          await write('Tasks', JSON.stringify(next))
+          await write('tasks', JSON.stringify(next))
         } finally {
           savingStep.value = false
         }
@@ -74,7 +74,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
           handoffFailed.value = true
           return false
         }
-        const result = write('Options', JSON.stringify(mergeOptions(task.value.Options, edits)), 'draft').then(ok => {
+        const result = write('options', JSON.stringify(mergeOptions(task.value.options, edits)), 'draft').then(ok => {
           if (pendingOptions.value === edits) {
             if (ok) pendingOptions.value = null
             handoffFailed.value = !ok
@@ -94,7 +94,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
 
       async function commitOptions() {
         if (await handoffOptions() && !panel.editPhase && !pendingOptions.value && !disabled.value) {
-          await write('Options', task.value.Options)
+          await write('options', task.value.options)
         }
       }
 
@@ -262,8 +262,8 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
           h('div', { class: 'wb-run' }, [
             h('div', { class: 'wb-line' }, [
               h('span', { class: 'wb-name' }, label('loop')),
-              toggle(label('loop'), nativeOnly.value ? cat.run_all_accounts : panel.values.value.OneDragon?.IfRunAllAccounts,
-                flag => write('IfRunAllAccounts', flag, panel.editPhase ?? 'commit', 'OneDragon')),
+              toggle(label('loop'), nativeOnly.value ? cat.run_all_accounts : panel.values.value.one_dragon?.if_run_all_accounts,
+                flag => write('if_run_all_accounts', flag, panel.editPhase ?? 'commit', 'one_dragon')),
             ]),
             h('div', { class: 'wb-line' }, [
               h('span', { class: 'wb-name' }, label('closeGame')),
@@ -424,7 +424,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
       }
 
       return () => {
-        const cat = parseJson(task.value.Catalog, null)
+        const cat = parseJson(task.value.catalog, null)
         if (!cat || cat.error !== undefined) {
           return h(antd.Alert, { type: 'warning', showIcon: true, message: cat?.error || label('catalogFailed') })
         }
@@ -461,8 +461,8 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
             action: () => h(antd.Button, { size: 'small', disabled: disabled.value, onClick: commitOptions },
               { default: () => label('retrySave') }),
           }) : null,
-          ...['Tasks', 'Options'].map(field => {
-            const message = panel.fieldErrors.value?.['Task.' + field]
+          ...['tasks', 'options'].map(field => {
+            const message = panel.fieldErrors.value?.['task.' + field]
             return message ? h(antd.Alert, { type: 'error', showIcon: true, message }) : null
           }),
         ])

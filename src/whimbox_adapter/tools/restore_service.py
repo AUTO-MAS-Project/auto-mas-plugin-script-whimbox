@@ -34,7 +34,7 @@
   ``files`` + ``backup_root`` 派生，专项不拼装。
 
 侧车字段范围（判据：**会注入原生配置的页面字段**进侧车）：``Task.*`` 运行时
-按节写入上游配置；``OneDragon.IfRunAllAccounts`` 物化为
+按节写入上游配置；``OneDragon.if_run_all_accounts`` 物化为
 ``change_account``（``auto_close_game`` 由适配层指定关闭游戏，没有页面字段）。
 仅由 MAS 自己消费的执行域字段（前后置脚本、通知、剩余天数）不进备份。
 
@@ -64,7 +64,7 @@ _INFO_SECTION = "Info"
 def _surface(ctx: _utils_config_restore.RestoreContext) -> WheelAssetsConfigSurface:
     """从脚本配置取安装根构造配置面；根路径未配置时报可操作错误。"""
 
-    raw = str(ctx.script_config.Info.RootPath or "").strip()
+    raw = str(ctx.script_config.info.root_path or "").strip()
     if not raw:
         raise ValueError(messages()["preview.noPath"])
     return WheelAssetsConfigSurface(Path(raw))
@@ -80,27 +80,27 @@ def _surface_or_none(
     那是显式用户操作，报错合理）。
     """
 
-    raw = str(ctx.script_config.Info.RootPath or "").strip()
+    raw = str(ctx.script_config.info.root_path or "").strip()
     return WheelAssetsConfigSurface(Path(raw)) if raw else None
 
 
 def _user_guard(ctx: _utils_config_restore.RestoreContext) -> None:
     """恢复守卫：目标账号必须存在，避免把字段回填进孤儿目录。"""
 
-    if uuid.UUID(ctx.user_id) not in ctx.script_config.UserData:
+    if uuid.UUID(ctx.user_id) not in ctx.script_config.users:
         raise ValueError(messages()["preview.noUser"])
 
 
 def _read_overlay(ctx: _utils_config_restore.RestoreContext) -> dict:
     """读 MAS 页面字段（会注入原生配置的部分 + 来源标注）。"""
 
-    user = ctx.script_config.UserData[uuid.UUID(ctx.user_id)]
+    user = ctx.script_config.users[uuid.UUID(ctx.user_id)]
     return {
         _INFO_SECTION: {"Base": user.info.mode},
-        "OneDragon": {"IfRunAllAccounts": bool(user.OneDragon.IfRunAllAccounts)},
+        "OneDragon": {"IfRunAllAccounts": bool(user.one_dragon.if_run_all_accounts)},
         "Task": {
-            "Tasks": str(user.Task.Tasks or "{}"),
-            "Options": str(user.Task.Options or "{}"),
+            "Tasks": str(user.task.tasks or "{}"),
+            "Options": str(user.task.options or "{}"),
         },
     }
 
@@ -334,7 +334,7 @@ async def _restore_mas(ctx: _utils_config_restore.RestoreContext, ts: str) -> No
     if not restored:
         return
 
-    user = ctx.script_config.UserData[uuid.UUID(ctx.user_id)]
+    user = ctx.script_config.users[uuid.UUID(ctx.user_id)]
     # 回填后前端重拉表单，否则旧表单值下次保存会静默覆盖恢复结果
     await user.update(type(user).model_validate(_group_restore(restored)))
     logger.info(f"账号 {ctx.user_id} 的 MAS 字段已恢复备份 {ts}")

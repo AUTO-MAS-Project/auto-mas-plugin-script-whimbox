@@ -51,8 +51,8 @@ async def check_prefetch(config):
     """复用统一下载中心准备需要更新的官方 wheel。"""
     from auto_mas_core.host.models_schema import DownloadRequest
 
-    root = config.Info.RootPath
-    if not config.Update.TakeoverEnabled or root is None:
+    root = config.info.root_path
+    if not config.updates.takeover_enabled or root is None:
         return []
     target, _name, url, digest = backend_update.select_wheel(
         await backend_update.request_release()
@@ -80,7 +80,7 @@ class WhimboxManager(UserExpander):
 
     async def check(self):
         """配置会话只要求原生 app 可启动，代理安装检查归实际执行器。"""
-        root = self.script_config.Info.RootPath
+        root = self.script_config.info.root_path
         if root is None or not Path(root).is_dir():
             return "请先设置有效的奇想盒安装目录"
         if (
@@ -92,7 +92,7 @@ class WhimboxManager(UserExpander):
 
     async def prepare(self):
         """在托管锁内完成安装恢复与更新，资源访问保持到所有用户恢复结束。"""
-        root = Path(self.script_config.Info.RootPath)
+        root = Path(self.script_config.info.root_path)
         self._resources.enter_context(installation_access(root))
         await WheelAssetsConfigSurface(root).restore_pending_overlay()
         if self.task_info.mode == TaskMode.AUTO_PROXY:
@@ -138,7 +138,7 @@ class WhimboxManager(UserExpander):
             await push_dispatch_log(self.script_info, f"奇想盒上次安装恢复：{result}")
             recovered = True
 
-        if self.script_config.Update.TakeoverEnabled and not recovered:
+        if self.script_config.updates.takeover_enabled and not recovered:
             await push_dispatch_log(self.script_info, "正在检查奇想盒后端更新…")
 
             async def prepare_without_installing() -> (
@@ -211,7 +211,7 @@ class WhimboxManager(UserExpander):
 
     def build_worker(self, user, config, *, device=None):
         """按插件声明的真实模式派发已锁用户。"""
-        root = self.script_config.Info.RootPath
+        root = self.script_config.info.root_path
         script_install.assert_no_pending_process(root)
         if WheelAssetsConfigSurface(root).has_pending_overlay():
             raise script_install.InstallUnsafeError("奇想盒上次运行的原生配置尚未恢复")

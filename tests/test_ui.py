@@ -122,7 +122,7 @@ async def test_blocks_catalog_and_mounted_assets(monkeypatch, tmp_path_factory):
         ),
         PluginBlockOut(
             pageId="tasks",
-            fallbackGroups=["OneDragon", "Task"],
+            fallbackGroups=["one_dragon", "task"],
             mount=frontend.surface_mount(name=NAME, page="tasks"),
         ),
         DeclarativeBlockOut(groups=["notify"]),
@@ -138,13 +138,13 @@ async def test_blocks_catalog_and_mounted_assets(monkeypatch, tmp_path_factory):
         for hint in user._get_ui_hints().get("action", [])
     )
     assert {
-        hint["field"]: hint["editable"] for hint in user._get_ui_hints()["Task"]
+        hint["field"]: hint["editable"] for hint in user._get_ui_hints()["task"]
     } == {
-        "Catalog": False,
-        "Tasks": True,
-        "Options": True,
+        "catalog": False,
+        "tasks": True,
+        "options": True,
     }
-    assert json.loads(documents[user_id]["Task"]["Catalog"])["error"]
+    assert json.loads(documents[user_id]["task"]["catalog"])["error"]
 
     root = tmp_path_factory.mktemp("whimbox-install")
     upstream = root / REL_SITE_PACKAGES / REL_ASSETS_DIR
@@ -161,26 +161,26 @@ async def test_blocks_catalog_and_mounted_assets(monkeypatch, tmp_path_factory):
         MATERIAL_FILE: {},
     }.items():
         (upstream / filename).write_text(json.dumps(payload), encoding="utf-8")
-    await Config.update_script(script_id, {"Info": {"RootPath": str(root)}})
+    await Config.update_script(script_id, {"info": {"root_path": str(root)}})
     _, script_documents = await Config.get_script(script_id)
-    assert script_documents[script_id]["Info"]["UpstreamVersion"] == "3.3.3"
+    assert script_documents[script_id]["info"]["upstream_version"] == "3.3.3"
     assert (
-        "UpstreamVersion"
-        not in script.model_dump(context={"audience": "persist"})["Info"]
+        "upstream_version"
+        not in script.model_dump(context={"audience": "persist"})["info"]
     )
     invalid = tmp_path_factory.mktemp("missing-whimbox-executable")
     with pytest.raises(ConfigAggregateError, match=APP_EXE_NAME):
-        await Config.update_script(script_id, {"Info": {"RootPath": str(invalid)}})
-    assert script.Info.RootPath == root
-    await Config.update_user(script_id, user_id, {"Task": {"Tasks": '{"daily":false}'}})
+        await Config.update_script(script_id, {"info": {"root_path": str(invalid)}})
+    assert script.info.root_path == root
+    await Config.update_user(script_id, user_id, {"task": {"tasks": '{"daily":false}'}})
     _, documents = await Config.get_user(script_id, user_id)
-    task = documents[user_id]["Task"]
-    assert json.loads(task["Tasks"]) == {"daily": False}
-    catalog = json.loads(task["Catalog"])
+    task = documents[user_id]["task"]
+    assert json.loads(task["tasks"]) == {"daily": False}
+    catalog = json.loads(task["catalog"])
     assert "error" not in catalog, catalog
     assert catalog["steps"][0]["key"] == "daily"
     assert catalog["options"][0]["options"] == ["a", "b"]
-    assert "Catalog" not in user.model_dump(context={"audience": "persist"})["Task"]
+    assert "catalog" not in user.model_dump(context={"audience": "persist"})["task"]
 
 
 async def test_panel_javascript_and_catalog_alignment():

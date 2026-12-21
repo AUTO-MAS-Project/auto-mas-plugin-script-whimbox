@@ -56,7 +56,7 @@ def check_install_path(script_id: uuid.UUID, value: str) -> None:
 
 def read_task_catalog(script_id: str) -> WhimboxCatalog:
     script_config = _whimbox_script_config(script_id)
-    surface = WheelAssetsConfigSurface(Path(str(script_config.Info.RootPath or "")))
+    surface = WheelAssetsConfigSurface(Path(str(script_config.info.root_path or "")))
     install_error = surface.check_install()
     if install_error:
         raise WhimboxInstallError(install_error)
