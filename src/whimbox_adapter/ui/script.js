@@ -2,9 +2,9 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
   const { vue, antd, ui, blocks, icons, controls, host } = globalThis.__AUTO_MAS_HOST__
   const { computed, defineComponent, h, nextTick, reactive, ref } = vue
   const runLimits = [
-    ['ProxyTimesLimit', 'daily'],
-    ['RunTimesLimit', 'retry'],
-    ['RunTimeLimit', 'timeout'],
+    ['proxy_times_limit', 'daily'],
+    ['run_times_limit', 'retry'],
+    ['run_time_limit', 'timeout'],
   ]
 
   return defineComponent({
@@ -39,7 +39,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
           delete edits[key]
           return true
         }
-        if (!panel.editPhase && group === 'Info' && field === 'Name' && !value?.trim()) {
+        if (!panel.editPhase && group === 'info' && field === 'name' && !value?.trim()) {
           errors[key] = t('namePlaceholder')
           return false
         }
@@ -51,7 +51,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
             delete errors[key]
             return true
           }
-          if (!panel.editPhase && field === 'RootPath' && read(group, field) === value) {
+          if (!panel.editPhase && field === 'root_path' && read(group, field) === value) {
             await panel.saveConfig([{ group, field, value: previous }], 'draft')
           }
           errors[key] = result.fieldErrors?.[key] || result.message || t('saveFailed')
@@ -66,25 +66,25 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
         try {
           const picked = await panel.pickPath({
             mode: 'folder',
-            defaultPath: read('Info', 'RootPath') || undefined,
+            defaultPath: read('info', 'root_path') || undefined,
           })
           if (picked.code === 'unavailable') {
-            manualPath.value = read('Info', 'RootPath') || ''
+            manualPath.value = read('info', 'root_path') || ''
             await nextTick()
             manualInput.value?.focus()
           } else if (picked.path) {
-            if (panel.editPhase) await save('Info', 'RootPath', picked.path)
+            if (panel.editPhase) await save('info', 'root_path', picked.path)
             else await saveLegacyPath(picked.path)
           }
         } catch (error) {
-          errors['Info.RootPath'] = error.message || t('saveFailed')
+          errors['info.root_path'] = error.message || t('saveFailed')
         }
       }
 
       // 旧宿主在写入前单独检查目录。启用整页保存后，后端只校验实际提交的字段。
       async function saveLegacyPath(path) {
         if (!path) {
-          errors['Info.RootPath'] = t('pathPlaceholder')
+          errors['info.root_path'] = t('pathPlaceholder')
           return false
         }
         try {
@@ -93,12 +93,12 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
             path,
           })
           if (!result.ok || result.data?.code !== 200) {
-            errors['Info.RootPath'] = result.data?.message || t('saveFailed')
+            errors['info.root_path'] = result.data?.message || t('saveFailed')
             return false
           }
-          return await save('Info', 'RootPath', path)
+          return await save('info', 'root_path', path)
         } catch (error) {
-          errors['Info.RootPath'] = error.message || t('saveFailed')
+          errors['info.root_path'] = error.message || t('saveFailed')
           return false
         }
       }
@@ -113,7 +113,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
       }
 
       if (panel.editPhase) {
-        panel.registerBeforeLeave(() => !!read('Info', 'Name')?.trim(), { checkpoint: true })
+        panel.registerBeforeLeave(() => !!read('info', 'name')?.trim(), { checkpoint: true })
       }
 
       const fieldLabel = (text, hint) => h(ui.FieldLabelWithHint, { text, hint, variant: 'form' })
@@ -124,7 +124,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
 
       function item(group, field, label, control, required = false) {
         const key = `${group}.${field}`
-        const emptyName = panel.editPhase && key === 'Info.Name' && !read(group, field)?.trim()
+        const emptyName = panel.editPhase && key === 'info.name' && !read(group, field)?.trim()
         const error = emptyName ? t('namePlaceholder') : errors[key] || panel.fieldErrors.value?.[key]
         return h(antd.FormItem, {
           required,
@@ -139,7 +139,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
       function renderPath() {
         const placeholder = t('pathPlaceholder')
         const pickLabel = t('pickDirectory')
-        const path = read('Info', 'RootPath') || ''
+        const path = read('info', 'root_path') || ''
         if (manualPath.value === null) {
           return h(ui.PathPickerField, {
             modelValue: path,
@@ -159,7 +159,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
               placeholder,
               disabled: disabled.value,
               'onUpdate:value': value => {
-                if (panel.editPhase) return save('Info', 'RootPath', value)
+                if (panel.editPhase) return save('info', 'root_path', value)
                 manualPath.value = value
               },
               onPressEnter: saveManualPath,
@@ -173,52 +173,52 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
 
       function renderBasic() {
         return section('basicInfo', () => row(() => [
-          column(8, () => item('Info', 'Name', fieldLabel(t('name'), t('nameHint')), h(antd.Input, {
+          column(8, () => item('info', 'name', fieldLabel(t('name'), t('nameHint')), h(antd.Input, {
             size: 'large',
             placeholder: t('namePlaceholder'),
-            value: draftValue('Info', 'Name'),
+            value: draftValue('info', 'name'),
             disabled: disabled.value,
-            'onUpdate:value': value => editValue('Info', 'Name', value),
-            onBlur: () => !panel.editPhase && save('Info', 'Name'),
+            'onUpdate:value': value => editValue('info', 'name', value),
+            onBlur: () => !panel.editPhase && save('info', 'name'),
           }), true)),
-          column(16, () => item('Info', 'RootPath', fieldLabel(t('path'), t('pathHint')), renderPath(), true)),
+          column(16, () => item('info', 'root_path', fieldLabel(t('path'), t('pathHint')), renderPath(), true)),
         ]))
       }
 
       function runNumber(field, min, label, hardTimeout = false) {
-        return item('Run', field, label, h(antd.InputNumber, {
+        return item('run', field, label, h(antd.InputNumber, {
           size: 'large',
           class: 'whimbox-script-full-width',
           min,
           max: 9999,
           precision: hardTimeout ? 0 : undefined,
-          value: draftValue('Run', field),
+          value: draftValue('run', field),
           disabled: disabled.value,
           'onUpdate:value': value => {
             // 清空总时限时仍在失焦后恢复上次有效值，不把空值交给后端转成 1 分钟。
             if (panel.editPhase && hardTimeout && value == null) {
-              edits['Run.HardTimeLimit'] = null
+              edits['run.hard_time_limit'] = null
               return
             }
-            return editValue('Run', field, value)
+            return editValue('run', field, value)
           },
           onBlur: () => {
             if (panel.editPhase) {
-              delete edits[`Run.${field}`]
+              delete edits[`run.${field}`]
               return
             }
-            const value = draftValue('Run', field)
-            void save('Run', field, hardTimeout && value == null ? read('Run', field) : value)
+            const value = draftValue('run', field)
+            void save('run', field, hardTimeout && value == null ? read('run', field) : value)
           },
         }))
       }
 
       function renderRun() {
-        const replay = panel.groups.value.find(group => group.name === 'Run')
+        const replay = panel.groups.value.find(group => group.name === 'run')
           ?.hints.find(hint => hint.field === 'failure_replay_enabled')
-        const label = panel.t('script.config.Run.failure_replay_enabled.label')
+        const label = panel.t('script.config.run.failure_replay_enabled.label')
         return section('run', () => [
-          row(() => column(8, () => runNumber('HardTimeLimit', 1, h(antd.Space, { size: 'small' }, {
+          row(() => column(8, () => runNumber('hard_time_limit', 1, h(antd.Space, { size: 'small' }, {
             default: () => [
               t('hardTimeout'),
               h(antd.Tooltip, { title: t('hardTimeoutHint') }, {
@@ -230,36 +230,36 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
             ...runLimits.map(([field, key]) => column(6, () =>
               runNumber(field, key === 'daily' ? 0 : 1, fieldLabel(t(key), t(`${key}Hint`)))
             )),
-            column(6, () => item('Run', 'UseAdmin', fieldLabel(t('admin'), t('adminHint')), h(antd.Select, {
+            column(6, () => item('run', 'use_admin', fieldLabel(t('admin'), t('adminHint')), h(antd.Select, {
               class: 'whimbox-script-full-width',
               size: 'large',
-              value: read('Run', 'UseAdmin'),
+              value: read('run', 'use_admin'),
               disabled: disabled.value,
               listHeight: controls.DEFAULT_DROPDOWN_LIST_HEIGHT,
               getPopupContainer: controls.resolvePluginPopupContainer,
               options: [{ label: t('yes'), value: true }, { label: t('no'), value: false }],
-              onChange: value => void save('Run', 'UseAdmin', value),
+              onChange: value => void save('run', 'use_admin', value),
             }))),
           ]),
-          replay && item('Run', 'failure_replay_enabled',
-            fieldLabel(label, panel.t('script.config.Run.failure_replay_enabled.tip')),
+          replay && item('run', 'failure_replay_enabled',
+            fieldLabel(label, panel.t('script.config.run.failure_replay_enabled.tip')),
             h(antd.Switch, {
               'aria-label': label,
-              checked: read('Run', 'failure_replay_enabled') === true,
+              checked: read('run', 'failure_replay_enabled') === true,
               disabled: disabled.value || !replay.editable,
-              onChange: value => void save('Run', 'failure_replay_enabled', value),
+              onChange: value => void save('run', 'failure_replay_enabled', value),
             })),
         ])
       }
 
       function renderUpdate() {
         return section('update', () => item(
-          'Update', 'TakeoverEnabled', fieldLabel(t('updateBeforeRun'), t('updateBeforeRunHint')),
+          'updates', 'takeover_enabled', fieldLabel(t('updateBeforeRun'), t('updateBeforeRunHint')),
           h(antd.Switch, {
             'aria-label': t('updateBeforeRun'),
-            checked: read('Update', 'TakeoverEnabled'),
+            checked: read('updates', 'takeover_enabled'),
             disabled: disabled.value,
-            onChange: value => void save('Update', 'TakeoverEnabled', value),
+            onChange: value => void save('updates', 'takeover_enabled', value),
           })
         ))
       }
@@ -268,7 +268,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
         h(antd.Tag, { color, class: 'whimbox-script-tag' }, { default: () => text })
 
       return () => {
-        const version = read('Info', 'UpstreamVersion')
+        const version = read('info', 'upstream_version')
         return h('div', { class: 'whimbox-script-settings' }, [
           h(blocks.GameBindingBlock, { panel }),
           h(antd.Card, { title: t('title'), class: 'whimbox-script-card' }, {

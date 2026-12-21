@@ -95,7 +95,7 @@ _NO_RETRY_STATUSES = frozenset({"success", "fatal"})
 def _should_retry(
     verdict_status: str | None, *, same_reason_as_last: bool = False
 ) -> bool:
-    """是否值得再跑一轮（``Run.RunTimesLimit`` 的重试策略）。
+    """是否值得再跑一轮（``Run.run_times_limit`` 的重试策略）。
 
     - **没有上游结论**的形态（``exited_early`` 提前退出 / ``stalled`` 卡死 / 未判定）：
       重试——这才是重试机制的原本用途；
@@ -153,10 +153,10 @@ class AutoProxyTask(AutoProxyWorker):
             self.cur_user_config.info.if_quick_config
         )
 
-        self.root_path = Path(str(self.script_config.Info.RootPath or ""))
+        self.root_path = Path(str(self.script_config.info.root_path or ""))
         self.config_surface = config_surface or WheelAssetsConfigSurface(self.root_path)
         self.launcher = launcher or EmbeddedPythonLauncher(
-            self.root_path, bool(self.script_config.Run.UseAdmin)
+            self.root_path, bool(self.script_config.run.use_admin)
         )
         # 只有默认实现启用增量扩展；注入判定器保持原 evaluate 全文契约。
         self._incremental_parser: WhimboxMarkerParser | None = None
@@ -208,13 +208,13 @@ class AutoProxyTask(AutoProxyWorker):
         # 启动检查早于每日重置，旧日期的次数不参与今日上限判断。
         curdate = datetime.now(tz=UTC4).strftime("%Y-%m-%d")
         proxy_times = (
-            self.cur_user_config.Data.ProxyTimes
-            if self.cur_user_config.Data.LastProxyDate.strftime("%Y-%m-%d") == curdate
+            self.cur_user_config.data.proxy_times
+            if self.cur_user_config.data.last_proxy_date.strftime("%Y-%m-%d") == curdate
             else 0
         )
         if (
-            self.script_config.Run.ProxyTimesLimit != 0
-            and proxy_times >= self.script_config.Run.ProxyTimesLimit
+            self.script_config.run.proxy_times_limit != 0
+            and proxy_times >= self.script_config.run.proxy_times_limit
         ):
             await self.cur_user_item.set_state(status="跳过")
             return "今日代理次数已达上限, 跳过该账号"
@@ -239,12 +239,12 @@ class AutoProxyTask(AutoProxyWorker):
         self.config_surface.snapshot_entry()
         if not self.use_mas_config:
             return
-        tasks = parse_override_map(self.cur_user_config.Task.Tasks)
-        options = parse_override_map(self.cur_user_config.Task.Options)
+        tasks = parse_override_map(self.cur_user_config.task.tasks)
+        options = parse_override_map(self.cur_user_config.task.options)
         self.config_surface.materialize_overrides(
             tasks,
             options,
-            run_all_accounts=bool(self.cur_user_config.OneDragon.IfRunAllAccounts),
+            run_all_accounts=bool(self.cur_user_config.one_dragon.if_run_all_accounts),
         )
 
     async def main_logic(self) -> None:
@@ -256,7 +256,7 @@ class AutoProxyTask(AutoProxyWorker):
             raise ValueError(reason)
         self._started_run = True
         try:
-            async with asyncio.timeout(self.script_config.Run.HardTimeLimit * 60):
+            async with asyncio.timeout(self.script_config.run.hard_time_limit * 60):
                 await self._business_main()
         except TimeoutError:
             if self.cur_user_log is not None:
@@ -265,10 +265,13 @@ class AutoProxyTask(AutoProxyWorker):
 
     async def _business_main(self):
         self.curdate = datetime.now(tz=UTC4).strftime("%Y-%m-%d")
-        if self.cur_user_config.Data.LastProxyDate.strftime("%Y-%m-%d") != self.curdate:
-            self.cur_user_config.Data.LastProxyDate = datetime.now(tz=UTC4)
+        if (
+            self.cur_user_config.data.last_proxy_date.strftime("%Y-%m-%d")
+            != self.curdate
+        ):
+            self.cur_user_config.data.last_proxy_date = datetime.now(tz=UTC4)
             await self.cur_user_config.commit()
-            self.cur_user_config.Data.ProxyTimes = 0
+            self.cur_user_config.data.proxy_times = 0
             await self.cur_user_config.commit()
 
         await self.cur_user_item.set_state(status="运行")
@@ -277,7 +280,7 @@ class AutoProxyTask(AutoProxyWorker):
         # 任务前脚本每账号一次，先于全部重试；后置脚本由收尾阶段成对执行
         await self.run_user_scripts_before()
 
-        run_limit = int(self.script_config.Run.RunTimesLimit)
+        run_limit = int(self.script_config.run.run_times_limit)
         for i in range(run_limit):
             if self.run_book:
                 break
@@ -372,7 +375,7 @@ class AutoProxyTask(AutoProxyWorker):
 
         feed 只在有新行时才派发事件，因此两件事必须在这里做：① 进程已退出时
         再等数秒让 push 队列里最后的日志行（含收尾行）先进回调，再判定；
-        ② 进程仍在运行但日志静默时照常判定一次——停滞（``Run.RunTimeLimit``）
+        ② 进程仍在运行但日志静默时照常判定一次——停滞（``Run.run_time_limit``）
         只有这条路径可达，否则卡死的任务会永久挂起。
         """
 
@@ -389,7 +392,7 @@ class AutoProxyTask(AutoProxyWorker):
                     return
                 if self._run_event_context_ready():
                     assert self.feed is not None
-                    time_limit = self.script_config.Run.RunTimeLimit
+                    time_limit = self.script_config.run.run_time_limit
                     if self.is_log_stalled(self.feed.latest_time, minutes=time_limit):
                         await self._evaluate_and_release(refresh_pending=True)
 
@@ -537,7 +540,7 @@ class AutoProxyTask(AutoProxyWorker):
             delta = feed.get_log_delta(self._log_consumed_lines)
             if delta:
                 await self._append_log_delta(delta, log_offset=self._log_consumed_lines)
-        time_limit = self.script_config.Run.RunTimeLimit
+        time_limit = self.script_config.run.run_time_limit
         stalled = self.is_log_stalled(feed.latest_time, minutes=time_limit)
         if self._incremental_parser is not None and self._use_incremental_log:
             verdict = self._incremental_parser.evaluate_incremental(
@@ -592,7 +595,7 @@ class AutoProxyTask(AutoProxyWorker):
             and self._replay.started
             and not self.run_book
             and not self.stopped_manually
-            and self.script_config.Run.failure_replay_enabled
+            and self.script_config.run.failure_replay_enabled
         )
 
     async def finish(self):
@@ -711,23 +714,23 @@ class AutoProxyTask(AutoProxyWorker):
 
         if self.run_book:
             if (
-                self.cur_user_config.Data.ProxyTimes == 0
+                self.cur_user_config.data.proxy_times == 0
                 and self.cur_user_config.info.remained_day != -1
             ):
                 self.cur_user_config.info.remained_day = (
                     self.cur_user_config.info.remained_day - 1
                 )
                 await self.cur_user_config.commit()
-            self.cur_user_config.Data.ProxyTimes = (
-                self.cur_user_config.Data.ProxyTimes + 1
+            self.cur_user_config.data.proxy_times = (
+                self.cur_user_config.data.proxy_times + 1
             )
             await self.cur_user_config.commit()
-            self.cur_user_config.Data.LastProxyStatus = "成功"
+            self.cur_user_config.data.last_proxy_status = "成功"
             await self.cur_user_config.commit()
             await self.cur_user_item.set_state(status="完成")
             logger.success(f"账号 {self.cur_user_uid} 的奇想盒自动代理任务已完成")
         else:
-            self.cur_user_config.Data.LastProxyStatus = "失败"
+            self.cur_user_config.data.last_proxy_status = "失败"
             await self.cur_user_config.commit()
             if self.cur_user_item.info.status != "完成":
                 await self.cur_user_item.set_state(status="异常")

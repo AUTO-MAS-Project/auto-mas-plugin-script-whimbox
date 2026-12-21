@@ -34,15 +34,14 @@ function mountPanel(page = 'tasks', checkpoint = false) {
   const writes = []
   const phases = []
   const persisted = {
-    Info: { Name: 'Whimbox', RootPath: 'old' },
-    Run: { HardTimeLimit: 90, ProxyTimesLimit: 3, UseAdmin: true },
-    Update: { TakeoverEnabled: true },
-    OneDragon: { IfRunAllAccounts: false },
-    info: { mode: 'shared' },
-    Task: {
-      Tasks: '{}',
-      Options: '{"count":2,"other":true}',
-      Catalog: JSON.stringify({ options: [
+    info: { mode: 'shared', name: 'Whimbox', root_path: 'old' },
+    run: { hard_time_limit: 90, proxy_times_limit: 3, use_admin: true },
+    updates: { takeover_enabled: true },
+    one_dragon: { if_run_all_accounts: false },
+    task: {
+      tasks: '{}',
+      options: '{"count":2,"other":true}',
+      catalog: JSON.stringify({ options: [
         { key: 'count', field_type: 'int', default: 1 },
         { key: 'other', field_type: 'bool', default: true },
         { key: 'target', field_type: 'select', default: 'a', options: ['a', 'b'] },
@@ -119,23 +118,23 @@ function mountPanel(page = 'tasks', checkpoint = false) {
 
 test('stages consecutive step, loop and option changes without a write on blur', async () => {
   const { panel, control, phases, guard } = mountPanel('tasks', true)
-  const { Task, OneDragon } = panel.values.value
-  const options = Task.Catalog
-  Task.Catalog = JSON.stringify({ steps: [{ key: 'first' }, { key: 'second' }] })
+  const { task, one_dragon } = panel.values.value
+  const options = task.catalog
+  task.catalog = JSON.stringify({ steps: [{ key: 'first' }, { key: 'second' }] })
   const first = control('Switch', 1).onChange(false)
   assert.equal(control('Switch', 2).disabled, false)
   await control('Switch', 2).onChange(true)
   await first
   await control('Switch').onChange(true)
-  assert.deepEqual(JSON.parse(Task.Tasks), { first: false, second: true })
-  assert.equal(OneDragon.IfRunAllAccounts, true)
-  Task.Catalog = options
+  assert.deepEqual(JSON.parse(task.tasks), { first: false, second: true })
+  assert.equal(one_dragon.if_run_all_accounts, true)
+  task.catalog = options
   control('InputNumber')['onUpdate:value'](0)
   await control('InputNumber').onBlur()
   await control('Switch').onChange(false)
   await control('Select').onChange('b')
   assert.equal(await guard(), true)
-  assert.deepEqual(JSON.parse(Task.Options), { count: 0, other: false, target: 'b' })
+  assert.deepEqual(JSON.parse(task.options), { count: 0, other: false, target: 'b' })
   assert.deepEqual(phases, Array(6).fill('draft'))
 })
 
@@ -149,7 +148,7 @@ test('passes the checkpoint panel to host account and game controls', () => {
 
 test('leaves installation path validation to the host submission, including after a revert', async () => {
   const { panel, control, guard, phases } = mountPanel('script', true)
-  const { Info, Run, Update } = panel.values.value
+  const { info, run, updates } = panel.values.value
   await control('Input')['onUpdate:value'](' ')
   assert.equal(await guard(), false)
   await control('Input')['onUpdate:value']('new name')
@@ -160,18 +159,18 @@ test('leaves installation path validation to the host submission, including afte
   await control('InputNumber', 1)['onUpdate:value'](0)
   control('Select').onChange(false)
   control('Switch').onChange(false)
-  assert.equal(Info.Name, 'new name')
-  assert.equal(Run.ProxyTimesLimit, 0)
-  assert.equal(Run.UseAdmin, false)
-  assert.equal(Update.TakeoverEnabled, false)
+  assert.equal(info.name, 'new name')
+  assert.equal(run.proxy_times_limit, 0)
+  assert.equal(run.use_admin, false)
+  assert.equal(updates.takeover_enabled, false)
   assert.equal(await guard(), true)
   await control('PathPickerField').onPick()
   await control('Input', 1)['onUpdate:value']('missing')
   assert.equal(await guard(), true)
-  assert.equal(Info.RootPath, 'missing')
+  assert.equal(info.root_path, 'missing')
   await control('Input', 1)['onUpdate:value']('old')
   assert.equal(await guard(), true)
-  assert.equal(Info.RootPath, 'old')
+  assert.equal(info.root_path, 'old')
   assert.ok(phases.every(phase => phase === 'draft'))
 })
 
@@ -183,16 +182,16 @@ test('older hosts still check a manual path before committing it', async () => {
   assert.deepEqual(phases, [])
   control('Input', 1)['onUpdate:value'](' valid folder ')
   await control('Button').onClick()
-  assert.equal(persisted.Info.RootPath, 'valid folder')
+  assert.equal(persisted.info.root_path, 'valid folder')
   assert.deepEqual(phases, ['commit'])
 })
 
 test('older hosts keep committing script settings on blur', async () => {
   const { control, persisted, phases } = mountPanel('script')
   control('Input')['onUpdate:value']('renamed')
-  assert.equal(persisted.Info.Name, 'Whimbox')
+  assert.equal(persisted.info.name, 'Whimbox')
   await control('Input').onBlur()
-  assert.equal(persisted.Info.Name, 'renamed')
+  assert.equal(persisted.info.name, 'renamed')
   assert.deepEqual(phases, ['commit'])
 })
 
@@ -208,7 +207,7 @@ test('preserves and merges an unaccepted option when the configuration lock chan
   assert.equal(control('InputNumber').disabled, true)
   await control('InputNumber').onBlur()
   assert.deepEqual(writes, [])
-  persisted.Task.Options = panel.values.value.Task.Options = '{"count":3,"other":false}'
+  persisted.task.options = panel.values.value.task.options = '{"count":3,"other":false}'
 
   assert.equal(control('InputNumber').value, 0)
   assert.equal(await leave(true), false)
@@ -217,20 +216,20 @@ test('preserves and merges an unaccepted option when the configuration lock chan
   panel.rejectNotice = false
   await setLocked(false)
   assert.equal(control('InputNumber').value, 0)
-  assert.deepEqual(JSON.parse(panel.values.value.Task.Options), { count: 0, other: false })
-  assert.deepEqual(JSON.parse(persisted.Task.Options), { count: 3, other: false })
+  assert.deepEqual(JSON.parse(panel.values.value.task.options), { count: 0, other: false })
+  assert.deepEqual(JSON.parse(persisted.task.options), { count: 3, other: false })
   assert.deepEqual(writes, [])
   assert.equal(control('Alert'), undefined)
   assert.equal(await leave(false), false)
   await control('InputNumber').onBlur()
-  assert.deepEqual(writes, [{ group: 'Task', field: 'Options', value: '{"count":0,"other":false}' }])
+  assert.deepEqual(writes, [{ group: 'task', field: 'options', value: '{"count":0,"other":false}' }])
   assert.equal(control('Alert'), undefined)
   assert.equal(await leave(false), true)
 
   control('InputNumber')['onUpdate:value'](null)
   assert.equal(control('InputNumber').value, null)
   await control('InputNumber').onBlur()
-  assert.deepEqual(JSON.parse(persisted.Task.Options), { other: false })
+  assert.deepEqual(JSON.parse(persisted.task.options), { other: false })
   assert.equal(control('InputNumber').value, 1)
 })
 
@@ -243,13 +242,13 @@ for (const [type, key, prop, value] of [
     panel.rejectWrite = true
     await control(type).onChange(value)
     assert.equal(control(type)[prop], value)
-    assert.notEqual(JSON.parse(persisted.Task.Options)[key], value)
+    assert.notEqual(JSON.parse(persisted.task.options)[key], value)
     assert.equal(await leave(false), false)
 
     panel.rejectWrite = false
-    const draft = panel.values.value.Task.Options
-    await panel.saveConfig([{ group: 'Task', field: 'Options', value: draft }], 'commit')
-    assert.equal(JSON.parse(persisted.Task.Options)[key], value)
+    const draft = panel.values.value.task.options
+    await panel.saveConfig([{ group: 'task', field: 'options', value: draft }], 'commit')
+    assert.equal(JSON.parse(persisted.task.options)[key], value)
     assert.equal(writes.length, 2)
     assert.deepEqual(writes[0], writes[1])
     assert.equal(await leave(false), true)

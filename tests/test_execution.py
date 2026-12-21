@@ -77,8 +77,8 @@ async def test_proxy_result_or_cancel_restores_before_releasing_user_lock(
     )
     monkeypatch.setattr(expander, "_prepare_update", AsyncMock())
     if case == "full_counter":
-        config.Data.ProxyTimes = 9999
-        config.Data.LastProxyDate = datetime.now(tz=UTC4)
+        config.data.proxy_times = 9999
+        config.data.last_proxy_date = datetime.now(tz=UTC4)
         await config.commit()
     if case == "after_script_error":
         from app.services.common.custom_script import execute_script_task
@@ -161,16 +161,16 @@ async def test_proxy_result_or_cancel_restores_before_releasing_user_lock(
     assert expander.error is None
     if case == "full_counter":
         assert worker.error is not None
-        assert config.Data.ProxyTimes == 9999
+        assert config.data.proxy_times == 9999
         assert user.info.status == "异常"
         return
     assert worker.error is None
     History.record.assert_awaited_once()
     assert user.info.status == ("已取消" if cancel else "完成")
-    assert config.Data.ProxyTimes == (0 if cancel else 1)
+    assert config.data.proxy_times == (0 if cancel else 1)
     assert config.info.remained_day == (5 if cancel else 4)
     if not cancel:
-        assert config.Data.LastProxyDate.date() == datetime.now(tz=UTC4).date()
+        assert config.data.last_proxy_date.date() == datetime.now(tz=UTC4).date()
 
 
 @pytest.mark.asyncio
@@ -263,7 +263,7 @@ async def test_unconfirmed_stop_preserves_overlay_and_reserves_install(
 
     root = tmp_path_factory.mktemp("whimbox-install")
     expander, user, config = await runtime(root)
-    expander.script_config.Run.RunTimesLimit = 2
+    expander.script_config.run.run_times_limit = 2
     await expander.script_config.commit()
     monkeypatch.setattr(expander, "_prepare_update", AsyncMock())
     monkeypatch.setattr(
@@ -445,7 +445,7 @@ async def test_failed_restore_blocks_reuse_until_recovered(
 
     await asyncio.wait_for(expander.run(), 8)
     assert user.info.status == "异常"
-    assert config.Data.ProxyTimes == 0
+    assert config.data.proxy_times == 0
     worker.run_user_scripts_after.assert_not_awaited()
     assert (
         json.loads(path.read_bytes())["OneDragon"]["auto_close_game"]["value"] == "true"

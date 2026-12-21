@@ -29,6 +29,8 @@ async def test_legacy_accounts_survive_save_and_reload(tmp_path, legacy_children
         "data": {
             sid: {
                 "Info": {"Name": "原托管", "RootPath": str(tmp_path / "removed")},
+                "Run": {"HardTimeLimit": 87, "failure_replay_enabled": True},
+                "run": {"failure_replay_enabled": False},
                 "UserData": {
                     "order": [
                         {"uid": uid, "type": "WhimboxUserConfig"}
@@ -64,13 +66,19 @@ async def test_legacy_accounts_survive_save_and_reload(tmp_path, legacy_children
     await scripts.activate()
     expected = "child_session" if legacy_children else "main"
     assert scripts[sid].execution_session.target == expected
-    assert scripts[sid].Info.RootPath is None
-    scripts[sid].Info.Name = "已保存托管"
+    assert scripts[sid].info.root_path is None
+    scripts[sid].info.name = "已保存托管"
     await scripts[sid].commit()
     await config_manager.flush()
     assert [str(uid) for uid in scripts[sid].users.keys()] == [first, second]
-    assert scripts[sid].users[first].Task.Tasks == '{"daily":true}'
-    assert scripts[sid].Info.Name == "已保存托管"
+    assert scripts[sid].users[first].task.tasks == '{"daily":true}'
+    assert scripts[sid].info.name == "已保存托管"
+    assert scripts[sid].run.hard_time_limit == 87
+    assert not scripts[sid].run.failure_replay_enabled
+    saved = io.read_dict_file(path)["data"][sid]
+    assert not {"Info", "Run", "UserData"} & saved.keys()
+    assert saved["run"]["hard_time_limit"] == 87
+    assert saved["users"]["data"][first]["task"]["tasks"] == '{"daily":true}'
     config_manager.unregister_root(scripts)
     restored = ConfigCollection.build([WhimboxConfig])
     config_manager.register_root(restored, path)
@@ -130,14 +138,14 @@ async def test_public_crud_restore_and_plugin_capabilities(
                 json={
                     "scriptId": sid,
                     "data": {
-                        "Info": {"Name": "已编辑托管"},
+                        "info": {"name": "已编辑托管"},
                         "execution_session": {"target": "child_session"},
                     },
                 },
             )
         ).json()
         assert updated["code"] == 200, updated
-        assert scripts[sid].Info.Name == "已编辑托管"
+        assert scripts[sid].info.name == "已编辑托管"
         assert scripts[sid].execution_session.target == "child_session"
         added = (
             await client.post("/api/scripts/user/add", json={"scriptId": sid})
@@ -145,8 +153,8 @@ async def test_public_crud_restore_and_plugin_capabilities(
         assert added["code"] == 200, added
         uid = added["userId"]
         user = scripts[sid].users[uid]
-        user.Task.Tasks = '{"daily":true}'
-        user.Task.Options = json.dumps(
+        user.task.tasks = '{"daily":true}'
+        user.task.options = json.dumps(
             {
                 "OneDragonPreCustomSteps.items": [
                     {
@@ -165,7 +173,7 @@ async def test_public_crud_restore_and_plugin_capabilities(
         context = {"scriptId": sid, "userId": uid, "target": "mas"}
         saved = (await client.post(prefix + "/ensure", json=context)).json()
         assert saved["code"] == 200 and saved["created"], saved
-        user.Task.Tasks = "{}"
+        user.task.tasks = "{}"
         await user.commit()
         selected = {**context, "time": saved["time"]}
         # 预览使用当前语言，不把归档时的文案当作脚本名或实际配置。
@@ -182,12 +190,12 @@ async def test_public_crud_restore_and_plugin_capabilities(
             assert (await client.post(prefix + "/restore", json=selected)).json()[
                 "code"
             ] != 200
-            assert user.Task.Tasks == "{}"
+            assert user.task.tasks == "{}"
         finally:
             await scripts[sid].unlock(ticket)
         result = (await client.post(prefix + "/restore", json=selected)).json()
         assert result["code"] == 200, result
-        assert json.loads(user.Task.Tasks) == {"daily": True}
+        assert json.loads(user.task.tasks) == {"daily": True}
         assert (await client.get(prefix + "/list", params=context)).json()["data"]
         assert (
             await client.get(
@@ -206,8 +214,10 @@ async def test_public_crud_restore_and_plugin_capabilities(
 
         root = tmp_path_factory.mktemp("whimbox-install")
         (root / upstream.APP_EXE_NAME).touch()
-        other_id = scripts.add(WhimboxConfig, payload={"Info": {"RootPath": str(root)}})
-        scripts[sid].Info.RootPath = root
+        other_id = scripts.add(
+            WhimboxConfig, payload={"info": {"root_path": str(root)}}
+        )
+        scripts[sid].info.root_path = root
         await scripts.commit()
         await scripts[sid].commit()
         validation = "/api/plugin/whimbox_adapter/whimbox/validate-install-path"
@@ -220,22 +230,22 @@ async def test_public_crud_restore_and_plugin_capabilities(
             validation, json={"scriptId": str(sid), "path": str(root / "missing")}
         )
         assert invalid.json()["code"] == 400
-        assert scripts[sid].Info.RootPath == root
+        assert scripts[sid].info.root_path == root
 
         # 目录改回原值后宿主只提交其余字段，旧安装缺少程序也不应挡住改名。
         (root / upstream.APP_EXE_NAME).unlink()
         renamed = await client.post(
             "/api/scripts/update",
-            json={"scriptId": sid, "data": {"Info": {"Name": "改名"}}},
+            json={"scriptId": sid, "data": {"info": {"name": "改名"}}},
         )
         assert renamed.json()["code"] == 200
-        assert scripts[sid].Info.RootPath == root
+        assert scripts[sid].info.root_path == root
         (root / upstream.APP_EXE_NAME).touch()
 
         # 首次提交时目录存在但缺少程序，重试前连目录也消失。两次都必须整笔拒绝。
         target = root / "new"
         target.mkdir()
-        patch = {"Info": {"RootPath": str(target), "Name": "新托管"}}
+        patch = {"info": {"root_path": str(target), "name": "新托管"}}
 
         async def reject_path():
             result = await client.post(
@@ -243,17 +253,17 @@ async def test_public_crud_restore_and_plugin_capabilities(
             )
             assert result.json()["code"] != 200
             assert (
-                upstream.APP_EXE_NAME in result.json()["fieldErrors"]["Info.RootPath"]
+                upstream.APP_EXE_NAME in result.json()["fieldErrors"]["info.root_path"]
             )
-            assert scripts[sid].Info.Name == "改名"
-            assert scripts[sid].Info.RootPath == root
+            assert scripts[sid].info.name == "改名"
+            assert scripts[sid].info.root_path == root
 
         await reject_path()
         target.rmdir()
         await reject_path()
-        await Config.update_script(sid, {"Info": {"RootPath": None}})
-        assert scripts[sid].Info.RootPath is None
-        await Config.update_script(sid, {"Info": {"RootPath": str(root)}})
+        await Config.update_script(sid, {"info": {"root_path": None}})
+        assert scripts[sid].info.root_path is None
+        await Config.update_script(sid, {"info": {"root_path": str(root)}})
 
         other_user = (
             await client.post("/api/scripts/user/add", json={"scriptId": str(other_id)})
@@ -272,7 +282,7 @@ async def test_public_crud_restore_and_plugin_capabilities(
             "userId": other_user["userId"],
             "time": snapshot["time"],
         }
-        with installation_access(scripts[sid].Info.RootPath):
+        with installation_access(scripts[sid].info.root_path):
             blocked = (await client.post(prefix + "/restore", json=restore)).json()
             assert blocked["code"] != 200, blocked
             assert surface.config_path.read_bytes() == b'{"running": true}'

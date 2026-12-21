@@ -56,7 +56,7 @@ class ScriptConfigTask(ScriptConfigWorker):
         self.cur_user_item = user
         self.process_manager = ProcessManager()
         self.wait_event = asyncio.Event()
-        self.root_path = Path(str(self.script_config.Info.RootPath or ""))
+        self.root_path = Path(str(self.script_config.info.root_path or ""))
         self.exe_path = self.root_path / APP_EXE_NAME
         self.target_process = ProcessInfo(
             name=APP_EXE_NAME, exe=str(self.exe_path), cmdline=None
@@ -76,7 +76,7 @@ class ScriptConfigTask(ScriptConfigWorker):
             self.process_manager,
             self.root_path,
             self.exe_path,
-            elevated=bool(self.script_config.Run.UseAdmin) and (not IS_ELEVATED),
+            elevated=bool(self.script_config.run.use_admin) and (not IS_ELEVATED),
             target_process=self.target_process,
         )
         await self.wait_event.wait()

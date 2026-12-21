@@ -66,12 +66,12 @@ def _tag_notes(config: Any, labels: dict[str, str]) -> dict:
 def _tag_proxy(config: Any, labels: dict[str, str]) -> dict:
     """按游戏日时区统计今日代理次数。"""
     if (
-        config.Data.LastProxyDate.astimezone(UTC4).date()
+        config.data.last_proxy_date.astimezone(UTC4).date()
         == datetime.now(tz=UTC4).date()
-        and config.Data.ProxyTimes > 0
+        and config.data.proxy_times > 0
     ):
         return {
-            "text": labels["tags.runs"].format(count=config.Data.ProxyTimes),
+            "text": labels["tags.runs"].format(count=config.data.proxy_times),
             "color": "green",
         }
     return {"text": labels["tags.pending"], "color": "orange"}
@@ -122,28 +122,34 @@ class WhimboxUserConfig(UserEntry):
     ui_blocks = (
         HostBlock("config_restore"),
         PluginBlock("basic-info", fallback_groups=("info",)),
-        PluginBlock("tasks", fallback_groups=("OneDragon", "Task")),
+        PluginBlock("tasks", fallback_groups=("one_dragon", "task")),
         DeclarativeBlock(("notify",)),
         HostBlock("webhooks"),
     )
 
     class DataFields(ConfigGroup):
-        LastProxyDate: Annotated[
-            datetime, tz(_utils_constants.UTC4), ui(format="date")
+        last_proxy_date: Annotated[
+            datetime,
+            tz(_utils_constants.UTC4),
+            ui(format="date"),
+            legacy(group="Data", name="LastProxyDate"),
         ] = Field(
             description="上次代理日期",
             default_factory=lambda: datetime(2000, 1, 1, tzinfo=_utils_constants.UTC4),
         )
 
-        LastProxyStatus: Literal["未知", "成功", "失败"] = Field(
+        last_proxy_status: Annotated[
+            Literal["未知", "成功", "失败"],
+            legacy(group="Data", name="LastProxyStatus"),
+        ] = Field(
             description="上次代理状态（未知/成功/失败）", default_factory=lambda: "未知"
         )
 
-        ProxyTimes: Annotated[int, Field(ge=0, le=9999)] = Field(
-            description="代理次数", default_factory=lambda: 0
-        )
+        proxy_times: Annotated[
+            int, Field(ge=0, le=9999), legacy(group="Data", name="ProxyTimes")
+        ] = Field(description="代理次数", default_factory=lambda: 0)
 
-    Data: DataFields = Field(default_factory=DataFields)
+    data: DataFields = Field(default_factory=DataFields)
 
     @model_validator(mode="before")
     @classmethod
@@ -231,32 +237,38 @@ class WhimboxUserConfig(UserEntry):
     notify: NotifyFields = Field(default_factory=NotifyFields)
 
     class OneDragonFields(ConfigGroup):
-        IfRunAllAccounts: bool = Field(
+        if_run_all_accounts: Annotated[
+            bool, legacy(group="OneDragon", name="IfRunAllAccounts")
+        ] = Field(
             default_factory=lambda: False,
             description="一条龙是否循环全部游戏账号（物化为上游 OneDragon.change_account； 账号列表由奇想盒运行期 OCR 动态发现，MAS 不做账号定向）",
         )
 
-    OneDragon: OneDragonFields = Field(default_factory=OneDragonFields)
+    one_dragon: OneDragonFields = Field(default_factory=OneDragonFields)
 
     class TaskFields(ConfigGroup):
-        Options: Annotated[JsonDictString, ui(widget="textarea")] = Field(
+        options: Annotated[
+            JsonDictString, ui(widget="textarea"), legacy(group="Task", name="Options")
+        ] = Field(
             default_factory=lambda: "{ }",
             description="目标/参数覆盖集：JSON map {键: 值}，常规参数用原键，体力和自定义步骤用节名.键名，只存显式覆盖",
         )
 
-        Tasks: Annotated[JsonDictString, ui(widget="textarea")] = Field(
+        tasks: Annotated[
+            JsonDictString, ui(widget="textarea"), legacy(group="Task", name="Tasks")
+        ] = Field(
             default_factory=lambda: "{ }",
             description="步骤开关覆盖集：JSON map {步骤键: bool}，键集来自任务目录 （上游 OneDragonDefaultSteps 节），只存用户勾选结果",
         )
 
-        Catalog: Annotated[Virtual[str], ui(widget="textarea")] = None
+        catalog: Annotated[Virtual[str], ui(widget="textarea")] = None
 
-    Task: TaskFields = Field(default_factory=TaskFields)
+    task: TaskFields = Field(default_factory=TaskFields)
     custom_webhooks: Annotated[
         ConfigCollection[Webhook], legacy(group="", name="Notify_CustomWebhooks")
     ] = collection(Webhook)
 
-    @virtual_field("Task.Catalog")
+    @virtual_field("task.catalog")
     def task_catalog(self) -> str | None:
         """通过宿主面板的只读配置快照提供上游目录。"""
         from .api_service import read_task_catalog
@@ -305,27 +317,27 @@ class WhimboxConfig(ScriptEntry):
 
     "奇想盒配置（无限暖暖，BetterGI 线：无头 CLI + 日志面判定）"
 
-    class InfoFields(ConfigGroup):
-        Name: str = Field(
+    class InfoFields(ScriptEntry.Info):
+        name: Annotated[str, legacy(group="Info", name="Name")] = Field(
             description="托管名称", default_factory=lambda: "新奇想盒托管"
         )
 
-        RootPath: FolderPath = Field(
+        root_path: Annotated[FolderPath, legacy(group="Info", name="RootPath")] = Field(
             default_factory=lambda: None,
             description="奇想盒安装根目录（whimbox_app.exe 所在目录；configs/logs 与其同级）",
         )
 
-        UpstreamVersion: Virtual[str] = None
+        upstream_version: Virtual[str] = None
 
-    Info: InfoFields = Field(default_factory=InfoFields)
+    info: InfoFields = Field(default_factory=InfoFields)
 
-    @virtual_field("Info.UpstreamVersion")
+    @virtual_field("info.upstream_version")
     def upstream_version(self) -> str | None:
         from .tools.upstream import WheelAssetsConfigSurface
 
-        if self.Info.RootPath is None:
+        if self.info.root_path is None:
             return None
-        surface = WheelAssetsConfigSurface(self.Info.RootPath)
+        surface = WheelAssetsConfigSurface(self.info.root_path)
         return None if surface.check_install() else surface.upstream_version()
 
     @staticmethod
@@ -333,14 +345,14 @@ class WhimboxConfig(ScriptEntry):
         from .tools.upstream import APP_EXE_NAME
 
         error = ValueError(messages()["install.missing"].format(exe=APP_EXE_NAME))
-        return ConfigAggregateError([error], field_path=("Info", "RootPath"))
+        return ConfigAggregateError([error], field_path=("info", "root_path"))
 
     def validate_update(self, data: dict[str, Any]) -> Self:
         updated = super().validate_update(data)
         # FolderPath 会把无效输入转成 None。只有明确传入 null 才是清空目录。
         if (
-            data.get("Info", {}).get("RootPath") is not None
-            and updated.Info.RootPath is None
+            data.get("info", {}).get("root_path") is not None
+            and updated.info.root_path is None
         ):
             raise self._invalid_root_path()
         return updated
@@ -354,38 +366,58 @@ class WhimboxConfig(ScriptEntry):
             raise script._invalid_root_path()
 
     class RunFields(ConfigGroup):
-        HardTimeLimit: Annotated[int, Field(ge=1, le=9999), none_as(1)] = Field(
+        hard_time_limit: Annotated[
+            int,
+            Field(ge=1, le=9999),
+            none_as(1),
+            legacy(group="Run", name="HardTimeLimit"),
+        ] = Field(
             default_factory=lambda: 120,
             description="单账号运行总时限（分钟），包含等待和全部重试",
         )
 
-        ProxyTimesLimit: Annotated[int, Field(ge=0, le=9999), none_as(0)] = Field(
+        proxy_times_limit: Annotated[
+            int,
+            Field(ge=0, le=9999),
+            none_as(0),
+            legacy(group="Run", name="ProxyTimesLimit"),
+        ] = Field(
             description="每日代理次数上限（0=不限）",
             default_factory=lambda: 0,
         )
 
-        RunTimeLimit: Annotated[int, Field(ge=1, le=9999), none_as(1)] = Field(
+        run_time_limit: Annotated[
+            int,
+            Field(ge=1, le=9999),
+            none_as(1),
+            legacy(group="Run", name="RunTimeLimit"),
+        ] = Field(
             default_factory=lambda: 30,
             description="运行超时（分钟）：日志静默超过该时长判定卡死",
         )
 
-        RunTimesLimit: Annotated[int, Field(ge=1, le=9999), none_as(1)] = Field(
+        run_times_limit: Annotated[
+            int,
+            Field(ge=1, le=9999),
+            none_as(1),
+            legacy(group="Run", name="RunTimesLimit"),
+        ] = Field(
             default_factory=lambda: 3,
             description="失败重试次数：只用于「没有上游结论」的异常（进程提前退出/卡死）； 上游自己判负时，仅当失败原因与上一轮不同才继续重试（同一结论连着出现即收口）",
         )
 
-        UseAdmin: bool = Field(
+        use_admin: Annotated[bool, legacy(group="Run", name="UseAdmin")] = Field(
             default_factory=lambda: True,
             description="以管理员权限启动奇想盒后端（上游强制管理员，缺权限会在起跑即退出； MAS 自身已提权时不重复触发 UAC，子进程自动继承管理员令牌）",
         )
 
-        failure_replay_enabled: Annotated[bool, ui(span=8)] = Field(
-            default=False, description="OBS 失败回放"
-        )
+        failure_replay_enabled: Annotated[
+            bool, ui(span=8), legacy(group="Run", name="failure_replay_enabled")
+        ] = Field(default=False, description="OBS 失败回放")
 
-    Run: RunFields = Field(default_factory=RunFields)
+    run: RunFields = Field(default_factory=RunFields)
 
-    @ui_visibility("Run.failure_replay_enabled")
+    @ui_visibility("run.failure_replay_enabled")
     def _failure_replay_visibility(self) -> UiVisibility:
         return (
             UiVisibility.SHOW
@@ -394,23 +426,15 @@ class WhimboxConfig(ScriptEntry):
         )
 
     class UpdateFields(ConfigGroup):
-        TakeoverEnabled: bool = Field(
+        takeover_enabled: Annotated[
+            bool, legacy(group="Update", name="TakeoverEnabled")
+        ] = Field(
             default_factory=lambda: False,
             description="运行前检查并安装奇想盒官方后端正式版，更新完成后启动任务；不更新 app",
         )
 
-    Update: UpdateFields = Field(default_factory=UpdateFields)
+    updates: UpdateFields = Field(default_factory=UpdateFields)
     users: ConfigCollection[WhimboxUserConfig] = collection(WhimboxUserConfig)
-
-    class Metadata(ScriptEntry.Info):
-        name: Virtual[str] = None  # pyright: ignore[reportIncompatibleVariableOverride]
-
-    info: Metadata = Field(default_factory=Metadata)  # pyright: ignore[reportIncompatibleVariableOverride]
-
-    @virtual_field("info.name")
-    def plugin_name(self):
-        """向宿主提供已有托管名称。"""
-        return self.Info.Name
 
     @classmethod
     def normalize_payload(cls, data):
@@ -428,12 +452,7 @@ class WhimboxConfig(ScriptEntry):
             type(self).normalize_payload(payload), regenerate_uuids=regenerate_uuids
         )
 
-    @property
-    def UserData(self):
-        """供迁入业务使用同一账号集合。"""
-        return self.users
-
 
 WhimboxConfig.connect(
-    WhimboxConfig.validate_root_path, phase="runtime", group="Info", field="RootPath"
+    WhimboxConfig.validate_root_path, phase="runtime", group="info", field="root_path"
 )
