@@ -619,6 +619,37 @@ def energy_config(tmp_path):
 
 
 @pytest.mark.parametrize(
+    ("language", "expected"),
+    [
+        ("en-US", "The Fearless Radiance Trial allows up to 3 runs."),
+        ("zh-CN", "无畏心芒最多挑战 3 次"),
+    ],
+)
+def test_energy_limit_uses_interface_language(energy_config, language, expected):
+    from auto_mas_core import Config
+
+    (Config.config_path / "frontend_config.json").write_text(
+        json.dumps({"language": language}), encoding="utf-8"
+    )
+    surface, items, original = energy_config
+    items.append(
+        {
+            "id": "limit",
+            "type": "monster",
+            "target": "无畏心芒",
+            "count": 4,
+            "enabled": True,
+        }
+    )
+    with pytest.raises(ValueError) as error:
+        surface.materialize_overrides(
+            {}, {"OneDragonEnergyAllocation.items": items}, run_all_accounts=False
+        )
+    assert str(error.value) == expected
+    assert surface.config_path.read_bytes() == original
+
+
+@pytest.mark.parametrize(
     "bad_item",
     [
         {"id": " weekly "},  # 上游去空格后与周本冲突，整份清单会被替换为默认值。
