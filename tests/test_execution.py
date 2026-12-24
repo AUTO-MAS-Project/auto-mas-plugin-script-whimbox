@@ -621,7 +621,7 @@ def energy_config(tmp_path):
 @pytest.mark.parametrize(
     ("language", "expected"),
     [
-        ("en-US", "The Fearless Radiance Trial allows up to 3 runs."),
+        ("en-US", "无畏心芒 (Fearless Radiance Trial) allows up to 3 runs."),
         ("zh-CN", "无畏心芒最多挑战 3 次"),
     ],
 )
