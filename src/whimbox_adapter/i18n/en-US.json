@@ -198,7 +198,7 @@
   "plugins.whimbox_adapter.energy.invalidWeekly": "Invalid weekly target or run count",
   "plugins.whimbox_adapter.energy.invalidFixed": "The first three entries must be Weekly, Monster Trial and Daily Wishes, in that order.",
   "plugins.whimbox_adapter.energy.invalidCount": "Choose 1–99 runs. Only the final entry can use remaining energy.",
-  "plugins.whimbox_adapter.energy.limit": "Up to 3 runs for 无畏心芒",
+  "plugins.whimbox_adapter.energy.limit": "无畏心芒 (Fearless Radiance Trial) allows up to 3 runs.",
   "plugins.whimbox_adapter.energy.invalidPriority": "Bonus priority must be on or off.",
   "plugins.whimbox_adapter.energy.invalidPreference": "Select a new realm preference for {field}.",
   "plugins.whimbox_adapter.install.missing": "The selected folder does not contain {exe}.",
