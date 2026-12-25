@@ -1,18 +1,22 @@
 {
   "manifestVersion": 1,
   "pages": {
-    "basic-info": {
+    "user": {
       "web": {
-        "entry": "basic-info.js",
         "panelApi": 2,
-        "styles": ["basic-info.css"]
-      }
-    },
-    "tasks": {
-      "web": {
-        "entry": "tasks.js",
-        "panelApi": 2,
-        "styles": ["tasks.css"]
+        "styles": ["basic-info.css", "tasks.css"],
+        "components": {
+          "whimbox-basic-info": { "kind": "block", "entry": "basic-info.js" },
+          "whimbox-tasks": { "kind": "block", "entry": "tasks.js" }
+        },
+        "blueprint": [
+          { "use": "whimbox-basic-info" },
+          { "use": "whimbox-tasks" },
+          { "use": "script-hooks" },
+          { "use": "notify" },
+          { "use": "webhooks" },
+          { "use": "config-restore" }
+        ]
       }
     },
     "script": {
@@ -23,5 +27,8 @@
       }
     }
   },
-  "bindings": [{ "surface": "script", "scriptType": "Whimbox", "page": "script" }]
+  "bindings": [
+    { "surface": "user", "scriptType": "Whimbox", "page": "user" },
+    { "surface": "script", "scriptType": "Whimbox", "page": "script" }
+  ]
 }

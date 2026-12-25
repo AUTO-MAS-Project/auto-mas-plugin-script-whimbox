@@ -18,7 +18,6 @@ from app.config.errors import ConfigAggregateError
 from app.core import Config, Plugin
 from app.core.i18n import I18nManager
 from app.models.config import PluginRecord, PluginRegistryCollection
-from app.models.schema import DeclarativeBlockOut, HostBlockOut, PluginBlockOut
 from app.plugin.calls import CallGate
 from app.plugin.frontend import MountedFrontend
 from app.plugin.http import HttpRegistry
@@ -66,16 +65,30 @@ async def test_blocks_catalog_and_mounted_assets(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(Plugin, "script_types", {record.uid: Adapter.decl})
     gate = CallGate()
     monkeypatch.setitem(Plugin._calls, record.uid, gate)
-    frontend = MountedFrontend.load(
-        PACKAGE, NAME, "Whimbox", None, gate, block_pages={"basic-info", "tasks"}
-    )
+    frontend = MountedFrontend.load(PACKAGE, NAME, "Whimbox", None, gate)
     assert frontend is not None
     assert not frontend.diagnostics
+    assert [binding.model_dump(exclude_none=True) for binding in frontend.bindings] == [
+        {"surface": "user", "page": "user", "scriptType": "Whimbox"},
+        {"surface": "script", "page": "script", "scriptType": "Whimbox"},
+    ]
 
-    page_info = frontend.pages["tasks"]["web"]
+    page_info = frontend.pages["user"]["web"]
     assert page_info.panelApi == 2
-    assert page_info.entry == "tasks.js"
-    assert page_info.styles == ["tasks.css"]
+    assert page_info.entry is None
+    assert page_info.styles == ["basic-info.css", "tasks.css"]
+    assert {k: v.entry for k, v in page_info.components.items()} == {
+        "whimbox-basic-info": "basic-info.js",
+        "whimbox-tasks": "tasks.js",
+    }
+    assert [node.use for node in page_info.blueprint] == [
+        "whimbox-basic-info",
+        "whimbox-tasks",
+        "script-hooks",
+        "notify",
+        "webhooks",
+        "config-restore",
+    ]
 
     monkeypatch.setattr(Plugin, "http", HttpRegistry())
     mount = Plugin.http.mount(NAME, [], frontend=frontend)
@@ -103,7 +116,6 @@ async def test_blocks_catalog_and_mounted_assets(monkeypatch, tmp_path_factory):
     script_uid, script = await Config.add_script("Whimbox")
     script_id = str(script_uid)
     ui = config_editor_context(script)
-    assert ui.blocks is None
     assert ui.frontendSurfaces["script"] == frontend.surface_mount(
         name=NAME, page="script"
     )
@@ -113,21 +125,9 @@ async def test_blocks_catalog_and_mounted_assets(monkeypatch, tmp_path_factory):
     user_id = str(user_uid)
     _, documents = await Config.get_user(script_id, user_id)
     ui = config_editor_context(user)
-    assert ui.blocks == [
-        HostBlockOut(name="config_restore"),
-        PluginBlockOut(
-            pageId="basic-info",
-            fallbackGroups=["info"],
-            mount=frontend.surface_mount(name=NAME, page="basic-info"),
-        ),
-        PluginBlockOut(
-            pageId="tasks",
-            fallbackGroups=["one_dragon", "task"],
-            mount=frontend.surface_mount(name=NAME, page="tasks"),
-        ),
-        DeclarativeBlockOut(groups=["notify"]),
-        HostBlockOut(name="webhooks"),
-    ]
+    assert ui.frontendSurfaces == {
+        "user": frontend.surface_mount(name=NAME, page="user")
+    }
     assert [(pool.key, pool.kind) for pool in ui.backupTargets] == [
         ("mas", "user"),
         ("native", "script"),
