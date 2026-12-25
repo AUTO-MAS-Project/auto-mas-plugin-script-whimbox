@@ -10,10 +10,7 @@ from pathlib import Path
 from typing import Annotated, Any, Literal, Self, cast
 
 from auto_mas_core import (
-    DeclarativeBlock,
-    HostBlock,
     Plugin,
-    PluginBlock,
     ScriptEntry,
     TagItem,
     UiVisibility,
@@ -118,14 +115,6 @@ class WhimboxUserConfig(UserEntry):
     JSON map），不复制上游字段模型；写入时按当前模板键集过滤后物化到上游
     configs/config.json。
     """
-
-    ui_blocks = (
-        HostBlock("config_restore"),
-        PluginBlock("basic-info", fallback_groups=("info",)),
-        PluginBlock("tasks", fallback_groups=("one_dragon", "task")),
-        DeclarativeBlock(("notify",)),
-        HostBlock("webhooks"),
-    )
 
     class DataFields(ConfigGroup):
         last_proxy_date: Annotated[
