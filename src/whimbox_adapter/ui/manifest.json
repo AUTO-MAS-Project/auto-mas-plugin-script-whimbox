@@ -6,12 +6,12 @@
         "panelApi": 2,
         "styles": ["basic-info.css", "tasks.css"],
         "components": {
-          "whimbox-basic-info": { "kind": "block", "entry": "basic-info.js" },
-          "whimbox-tasks": { "kind": "block", "entry": "tasks.js" }
+          "whimbox_adapter:basic-info": { "kind": "block", "entry": "basic-info.js" },
+          "whimbox_adapter:tasks": { "kind": "block", "entry": "tasks.js" }
         },
         "blueprint": [
-          { "use": "whimbox-basic-info" },
-          { "use": "whimbox-tasks" },
+          { "use": "whimbox_adapter:basic-info" },
+          { "use": "whimbox_adapter:tasks" },
           { "use": "script-hooks" },
           { "use": "notify" },
           { "use": "webhooks" },

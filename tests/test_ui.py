@@ -78,12 +78,12 @@ async def test_blocks_catalog_and_mounted_assets(monkeypatch, tmp_path_factory):
     assert page_info.entry is None
     assert page_info.styles == ["basic-info.css", "tasks.css"]
     assert {k: v.entry for k, v in page_info.components.items()} == {
-        "whimbox-basic-info": "basic-info.js",
-        "whimbox-tasks": "tasks.js",
+        "whimbox_adapter:basic-info": "basic-info.js",
+        "whimbox_adapter:tasks": "tasks.js",
     }
     assert [node.use for node in page_info.blueprint] == [
-        "whimbox-basic-info",
-        "whimbox-tasks",
+        "whimbox_adapter:basic-info",
+        "whimbox_adapter:tasks",
         "script-hooks",
         "notify",
         "webhooks",
