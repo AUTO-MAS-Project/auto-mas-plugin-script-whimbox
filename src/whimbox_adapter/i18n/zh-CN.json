@@ -1,4 +1,10 @@
 {
+  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.label": "运行前更新脚本仓库",
+  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.tip": "每批托管前从 Data 同步路线、宏和乐谱，保留自录和本地修改的脚本。",
+  "plugins.whimbox_adapter.scripts.check": "正在检查奇想盒脚本仓库更新…",
+  "plugins.whimbox_adapter.scripts.current": "脚本仓库没有更新",
+  "plugins.whimbox_adapter.scripts.done": "脚本仓库同步完成，新增 {added}，更新 {updated}，跳过 {skipped}",
+  "plugins.whimbox_adapter.scripts.failed": "脚本仓库同步失败（{error}），继续使用本地脚本",
   "plugins.whimbox_adapter.config.info.mode.label": "配置文件来源",
   "plugins.whimbox_adapter.config.info.mode.options.independent": "独立配置",
   "plugins.whimbox_adapter.config.info.mode.options.native": "原生",

@@ -1,4 +1,10 @@
 {
+  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.label": "執行前更新腳本倉庫",
+  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.tip": "每批託管前從 Data 同步路線、巨集和樂譜，保留自行錄製和本機修改的腳本。",
+  "plugins.whimbox_adapter.scripts.check": "正在檢查奇想盒腳本倉庫更新…",
+  "plugins.whimbox_adapter.scripts.current": "腳本倉庫沒有更新",
+  "plugins.whimbox_adapter.scripts.done": "腳本倉庫同步完成，新增 {added}，更新 {updated}，略過 {skipped}",
+  "plugins.whimbox_adapter.scripts.failed": "腳本倉庫同步失敗（{error}），繼續使用本機腳本",
   "plugins.whimbox_adapter.config.info.mode.label": "設定檔來源",
   "plugins.whimbox_adapter.config.info.mode.options.independent": "獨立配置",
   "plugins.whimbox_adapter.config.info.mode.options.native": "原生",

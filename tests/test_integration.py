@@ -68,6 +68,8 @@ async def test_legacy_accounts_survive_save_and_reload(tmp_path, legacy_children
     assert scripts[sid].execution_session.target == expected
     assert scripts[sid].info.root_path is None
     scripts[sid].info.name = "已保存托管"
+    assert not scripts[sid].updates.scripts_enabled
+    scripts[sid].updates.scripts_enabled = True
     await scripts[sid].commit()
     await config_manager.flush()
     assert [str(uid) for uid in scripts[sid].users.keys()] == [first, second]
@@ -85,6 +87,8 @@ async def test_legacy_accounts_survive_save_and_reload(tmp_path, legacy_children
     await restored.activate()
     assert [str(uid) for uid in restored[sid].users.keys()] == [first, second]
     assert restored[sid].users[second].info.name == second
+    assert restored[sid].updates.scripts_enabled
+    assert not restored[sid].updates.takeover_enabled
     assert restored[sid].execution_session.target == (
         "child_session" if legacy_children else "main"
     )
