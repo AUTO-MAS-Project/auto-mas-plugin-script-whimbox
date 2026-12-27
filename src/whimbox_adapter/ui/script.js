@@ -252,16 +252,22 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
         ])
       }
 
+      function updateSwitch(field, label, hint) {
+        return item('updates', field, fieldLabel(label, hint), h(antd.Switch, {
+          'aria-label': label,
+          checked: read('updates', field) === true,
+          disabled: disabled.value,
+          onChange: value => void save('updates', field, value),
+        }))
+      }
+
       function renderUpdate() {
-        return section('update', () => item(
-          'updates', 'takeover_enabled', fieldLabel(t('updateBeforeRun'), t('updateBeforeRunHint')),
-          h(antd.Switch, {
-            'aria-label': t('updateBeforeRun'),
-            checked: read('updates', 'takeover_enabled'),
-            disabled: disabled.value,
-            onChange: value => void save('updates', 'takeover_enabled', value),
-          })
-        ))
+        return section('update', () => row(() => [
+          column(12, () => updateSwitch('takeover_enabled', t('updateBeforeRun'), t('updateBeforeRunHint'))),
+          column(12, () => updateSwitch('scripts_enabled',
+            panel.t('script.config.updates.scripts_enabled.label'),
+            panel.t('script.config.updates.scripts_enabled.tip'))),
+        ]))
       }
 
       const tag = (color, text) =>

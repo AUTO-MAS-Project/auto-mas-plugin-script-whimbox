@@ -35,6 +35,7 @@ from .config_session import ScriptConfigTask
 from .localization import messages
 from .tools import update as backend_update
 from .tools.managed_recovery import WhimboxInstallAdapter
+from .tools.script_sync import sync_scripts
 from .tools.update import (
     RECOVERY_HINT,
     WhimboxUpdateUnsafeError,
@@ -101,6 +102,29 @@ class WhimboxManager(UserExpander):
                 await self._prepare_update(root)
             finally:
                 prefetch_paths.reset(token)
+            if self.script_config.updates.scripts_enabled:
+                await self._sync_scripts(root)
+
+    async def _sync_scripts(self, root):
+        labels = messages()
+        await push_dispatch_log(self.script_info, labels["scripts.check"])
+        try:
+            result = await sync_scripts(root)
+        except script_install.InstallUnsafeError:
+            # 仍有写入进程或未能完整回退时，不让账号使用状态不明的脚本。
+            raise
+        except Exception as error:
+            logger.warning(f"奇想盒脚本仓库同步失败：{error}")
+            line = labels["scripts.failed"].format(error=type(error).__name__)
+        else:
+            if result is None:
+                line = labels["scripts.current"]
+            else:
+                added, updated, skipped = result
+                line = labels["scripts.done"].format(
+                    added=added, updated=updated, skipped=skipped
+                )
+        await push_dispatch_log(self.script_info, line)
 
     async def _prepare_update(self, root):
         request = ScriptUpdateRequest(str(self.script_info.info.script_id), "Whimbox")

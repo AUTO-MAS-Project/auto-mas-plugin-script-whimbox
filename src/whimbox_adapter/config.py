@@ -432,6 +432,10 @@ class WhimboxConfig(ScriptEntry):
             default_factory=lambda: False,
             description="运行前检查并安装奇想盒官方后端正式版，更新完成后启动任务；不更新 app",
         )
+        scripts_enabled: bool = Field(
+            default=False,
+            description="每批托管前同步奇想盒脚本仓库，保留自录和修改过的脚本",
+        )
 
     updates: UpdateFields = Field(default_factory=UpdateFields)
     users: ConfigCollection[WhimboxUserConfig] = collection(WhimboxUserConfig)

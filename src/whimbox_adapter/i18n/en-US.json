@@ -1,4 +1,10 @@
 {
+  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.label": "Update script repository before running",
+  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.tip": "Sync routes, macros and scores from Data before each batch. Keep your recordings and local edits.",
+  "plugins.whimbox_adapter.scripts.check": "Checking for Whimbox script updates…",
+  "plugins.whimbox_adapter.scripts.current": "The script repository is up to date.",
+  "plugins.whimbox_adapter.scripts.done": "Script sync complete. Added {added}, updated {updated}, skipped {skipped}.",
+  "plugins.whimbox_adapter.scripts.failed": "Script sync failed ({error}). Continuing with local scripts.",
   "plugins.whimbox_adapter.config.info.mode.label": "Configuration source",
   "plugins.whimbox_adapter.config.info.mode.options.independent": "Independent configuration",
   "plugins.whimbox_adapter.config.info.mode.options.native": "Native",

@@ -53,6 +53,39 @@ async def runtime(tmp_path, *, mode="AutoProxy"):
     return expander, script.users[user_id], config.users[uid]
 
 
+@pytest.mark.parametrize(
+    "mode, enabled", [("AutoProxy", False), ("ScriptConfig", True), ("AutoProxy", True)]
+)
+async def test_script_sync_is_batch_only_and_network_failure_is_nonfatal(
+    tmp_path_factory, monkeypatch, mode, enabled
+):
+    from whimbox_adapter import manager
+
+    expander, _, _ = await runtime(
+        tmp_path_factory.mktemp("whimbox-install"), mode=mode
+    )
+    expander.script_config.updates.scripts_enabled = enabled
+    await expander.script_config.commit()
+    assert expander.script_config.updates.scripts_enabled == enabled
+    assert not expander.script_config.updates.takeover_enabled
+    monkeypatch.setattr(
+        manager, "Notify", SimpleNamespace(push_proxy_result=AsyncMock())
+    )
+
+    async def offline(root):
+        assert script_install.has_installation_access(root)
+        raise TimeoutError
+
+    monkeypatch.setattr(manager, "sync_scripts", offline)
+    try:
+        await expander.prepare()
+        assert ("TimeoutError" in (expander.script_info.log or "")) == (
+            enabled and mode == "AutoProxy"
+        )
+    finally:
+        await expander.finish()
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     "case", ["success", "cancel", "full_counter", "after_script_error"]

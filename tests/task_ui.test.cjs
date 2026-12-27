@@ -36,7 +36,7 @@ function mountPanel(page = 'tasks', checkpoint = false) {
   const persisted = {
     info: { mode: 'shared', name: 'Whimbox', root_path: 'old' },
     run: { hard_time_limit: 90, proxy_times_limit: 3, use_admin: true },
-    updates: { takeover_enabled: true },
+    updates: { takeover_enabled: true, scripts_enabled: false },
     one_dragon: { if_run_all_accounts: false },
     task: {
       tasks: '{}',
@@ -159,10 +159,13 @@ test('leaves installation path validation to the host submission, including afte
   await control('InputNumber', 1)['onUpdate:value'](0)
   control('Select').onChange(false)
   control('Switch').onChange(false)
+  assert.equal(control('Switch', 1).checked, false)
+  control('Switch', 1).onChange(true)
   assert.equal(info.name, 'new name')
   assert.equal(run.proxy_times_limit, 0)
   assert.equal(run.use_admin, false)
   assert.equal(updates.takeover_enabled, false)
+  assert.equal(updates.scripts_enabled, true)
   assert.equal(await guard(), true)
   await control('PathPickerField').onPick()
   await control('Input', 1)['onUpdate:value']('missing')

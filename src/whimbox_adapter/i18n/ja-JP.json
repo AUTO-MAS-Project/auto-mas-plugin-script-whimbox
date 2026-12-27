@@ -1,4 +1,10 @@
 {
+  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.label": "実行前にスクリプトリポジトリを更新",
+  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.tip": "一括実行の前に Data からルート、マクロ、楽譜を同期します。自作のスクリプトやローカルでの編集は保持されます。",
+  "plugins.whimbox_adapter.scripts.check": "奇想盒のスクリプトの更新を確認しています…",
+  "plugins.whimbox_adapter.scripts.current": "スクリプトは最新です。",
+  "plugins.whimbox_adapter.scripts.done": "スクリプトの同期が完了しました。追加 {added} 件、更新 {updated} 件、スキップ {skipped} 件。",
+  "plugins.whimbox_adapter.scripts.failed": "スクリプトの同期に失敗しました（{error}）。ローカルのスクリプトで続行します。",
   "plugins.whimbox_adapter.config.info.mode.label": "設定ファイルの取得元",
   "plugins.whimbox_adapter.config.info.mode.options.independent": "独立設定",
   "plugins.whimbox_adapter.config.info.mode.options.native": "ネイティブ",
