@@ -1,0 +1,69 @@
+name: 同步奇想盒脚本仓库
+
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: 发布到 Data（默认仅打包）
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-whimbox-scripts
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && !inputs.publish) ||
+      (github.repository == 'AUTO-MAS-Project/auto-mas-plugin-script-whimbox' &&
+       github.ref_name == github.event.repository.default_branch && github.ref_type == 'branch' &&
+       (inputs.publish || vars.WHIMBOX_SCRIPTS_FILE_ID != ''))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.12'
+
+      - name: 验证打包和发布逻辑
+        run: python -m unittest discover -s scripts
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: upstream
+        with:
+          repository: nikkigallery/WhimboxScripts
+          ref: main
+          path: upstream
+          persist-credentials: false
+
+      - name: 校验并打包路线和宏
+        run: python scripts/sync_scripts.py build upstream
+
+      - name: 保存演练包
+        if: github.event_name == 'workflow_dispatch' && !inputs.publish
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: whimbox-scripts
+          path: dist/whimbox-scripts.json.gz
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: 按内容变化发布到 Data
+        if: github.event_name == 'schedule' || inputs.publish
+        env:
+          WHIMBOX_SCRIPTS_FILE_ID: ${{ vars.WHIMBOX_SCRIPTS_FILE_ID }}
+          WHIMBOX_SCRIPTS_PUBLIC_URL: ${{ vars.WHIMBOX_SCRIPTS_PUBLIC_URL }}
+          WHIMBOX_SCRIPTS_TOKEN: ${{ secrets.WHIMBOX_SCRIPTS_TOKEN }}
+          SOURCE_COMMIT: ${{ steps.upstream.outputs.commit }}
+        run: python scripts/sync_scripts.py publish
