@@ -63,6 +63,20 @@ uv build
 
 测试会检查简中、繁中、英语、日语、德语和瑞典语的键、占位符和 wheel 资源，再用宿主支持的语言验证实际加载。真实游戏、管理员授权和线上更新需在装有奇想盒的 Windows 环境验收。
 
+## 同步脚本仓库
+
+[同步工作流](.github/workflows/sync-scripts.yml)从 [WhimboxScripts](https://github.com/nikkigallery/WhimboxScripts) 的 `main` 读取路线、宏和乐谱，独立于插件发版。手动运行默认只打包。也可在本地用 Python 3.12 执行 `python scripts/sync_scripts.py build <WhimboxScripts 本地仓库路径>`。
+
+确认上游授权后，将本地生成的 `dist/whimbox-scripts.json.gz` 或演练产物内的同名文件首次发布到 Data。解压后得到 UTF-8 JSON。`scripts` 按 `scripts/` 开头的路径保存脚本原文，`manifest.files` 按相同路径记录原文件的 SHA-256，`manifest.version` 为 1。后续同步使用插件仓库的三项 Actions 设置。
+
+| 名称 | 类型 | 值 |
+| --- | --- | --- |
+| `WHIMBOX_SCRIPTS_PUBLIC_URL` | Variable | Data 固定公开下载地址 `https://data.auto-mas.top/api/v1/files/<项目>/<分类>/<文件键>/download` |
+| `WHIMBOX_SCRIPTS_TOKEN` | Secret | 仅允许更新该文件、可直接发布的 Data Access Key |
+| `WHIMBOX_SCRIPTS_FILE_ID` | Variable | 对应文件的数字 ID，设置后开启定时同步 |
+
+官方仓库默认分支每 6 小时检查一次，也可手动勾选发布。公开文件的 ETag 与打包摘要相同时跳过上传。校验或查询失败时不上传。上传后核对版本状态及公开摘要，未确认发布时先检查 Data 版本历史。
+
 ## 发布
 
 CI、演练和发布按插件声明的 `auto-mas-core` 依赖匹配主仓 SDK 标签。手动运行 `publish.yml` 可在 Windows 和 Linux 上严格验收，不会上传 PyPI。
