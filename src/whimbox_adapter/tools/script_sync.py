@@ -135,11 +135,16 @@ def _digest(raw: bytes) -> str:
 def _plan(root: Path, files: dict[str, bytes], previous: dict[str, str]):
     directory = update_files.resolve_within(root, "scripts", reject_links=True)
     names = {}
+    managed = {}
     if directory.exists():
         for relative, entry in update_files.iter_tree(directory):
             if relative.suffix.lower() != ".json" or not stat.S_ISREG(entry.st_mode):
                 continue
             path = update_files.resolve_within(directory, relative, reject_links=True)
+            # 上游暂时下架时仍保留本地文件的安装摘要，重新上架后才能区分本地修改。
+            key = f"scripts/{relative.as_posix()}"
+            if key in previous:
+                managed[key] = previous[key]
             try:
                 identity = _identity(path.read_bytes())
             except (OSError, ValueError, TypeError, KeyError) as error:
@@ -148,7 +153,6 @@ def _plan(root: Path, files: dict[str, bytes], previous: dict[str, str]):
             names.setdefault(identity, set()).add(path)
 
     changes = []
-    managed = {key: previous[key] for key in files if key in previous}
     incoming = set()
     for key, raw in files.items():
         path = update_files.resolve_within(root, key, reject_links=True)

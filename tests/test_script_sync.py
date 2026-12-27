@@ -107,6 +107,20 @@ async def test_merge_and_recheck_preserve_user_scripts(tmp_path):
     assert (custom / "a.json").read_bytes() == macro("同名", 5)
 
 
+async def test_reintroduced_scripts_update_only_untouched_copies(tmp_path):
+    kept, edited = "scripts/group/a.json", "scripts/b.json"
+    await run(tmp_path, package({kept: macro("A"), edited: macro("B")}))
+    await run(tmp_path, package({"scripts/c.json": macro("C")}))
+    assert (tmp_path / kept).read_bytes() == macro("A")
+    assert (tmp_path / edited).read_bytes() == macro("B")
+    (tmp_path / edited).write_bytes(macro("B", 10))
+
+    restored = package({kept: macro("A", 2), edited: macro("B", 2)})
+    assert await run(tmp_path, restored) == (0, 1, 1)
+    assert (tmp_path / kept).read_bytes() == macro("A", 2)
+    assert (tmp_path / edited).read_bytes() == macro("B", 10)
+
+
 @pytest.mark.parametrize("fail_suffix", [".gz", ".json"])
 async def test_failed_commit_restores_scripts_and_allows_retry(tmp_path, fail_suffix):
     old = package({"scripts/a.json": macro("a")})

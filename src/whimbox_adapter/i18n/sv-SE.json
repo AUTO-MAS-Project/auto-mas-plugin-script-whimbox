@@ -1,6 +1,6 @@
 {
   "plugins.whimbox_adapter.script.config.updates.scripts_enabled.label": "Uppdatera skript före körning",
-  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.tip": "Synkronisera rutter, makron och noter från Data före varje körning. Egna inspelningar och lokala ändringar bevaras.",
+  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.tip": "Synkronisera rutter, makron och noter från Data inför varje omgång med uppgifter. Egna inspelningar och lokala ändringar bevaras.",
   "plugins.whimbox_adapter.scripts.check": "Söker efter uppdateringar av Whimbox-skript…",
   "plugins.whimbox_adapter.scripts.current": "Skripten är aktuella.",
   "plugins.whimbox_adapter.scripts.done": "Skripten har synkroniserats. Tillagda {added}, uppdaterade {updated}, överhoppade {skipped}.",

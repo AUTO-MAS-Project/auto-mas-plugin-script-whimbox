@@ -1,6 +1,6 @@
 {
   "plugins.whimbox_adapter.script.config.updates.scripts_enabled.label": "Skripte vor dem Start aktualisieren",
-  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.tip": "Vor jedem Durchlauf Routen, Makros und Noten mit Data synchronisieren. Eigene Aufnahmen und lokale Änderungen bleiben erhalten.",
+  "plugins.whimbox_adapter.script.config.updates.scripts_enabled.tip": "Vor jedem Batch Routen, Makros und Noten mit Data synchronisieren. Eigene Aufnahmen und lokale Änderungen bleiben erhalten.",
   "plugins.whimbox_adapter.scripts.check": "Suche nach neuen Whimbox-Skripten…",
   "plugins.whimbox_adapter.scripts.current": "Die Skripte sind aktuell.",
   "plugins.whimbox_adapter.scripts.done": "Skripte synchronisiert. Hinzugefügt {added}, aktualisiert {updated}, übersprungen {skipped}.",
