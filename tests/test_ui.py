@@ -81,7 +81,7 @@ async def test_blocks_catalog_and_mounted_assets(monkeypatch, tmp_path_factory):
         "whimbox_adapter:basic-info": "basic-info.js",
         "whimbox_adapter:tasks": "tasks.js",
     }
-    assert [node.use for node in page_info.blueprint] == [
+    assert [node.use for node in page_info.layout] == [
         "whimbox_adapter:basic-info",
         "whimbox_adapter:tasks",
         "script-hooks",
