@@ -47,6 +47,7 @@ from auto_mas_core.host.utils import (
     get_logger,
 )
 from auto_mas_core.host.utils import process as process_tools
+from auto_mas_core.host.utils_common_process_operations import iter_scoped_process_info
 from auto_mas_core.host.utils_common_process_runner import (
     ProcessCleanupUnconfirmed,
     is_process_cleanup_unconfirmed,
@@ -88,24 +89,56 @@ async def launch_installation_process(
         raise
 
 
+def _process_tree(executable: Path) -> list[psutil.Process] | None:
+    """父进程退出后无法再枚举后代，强杀前保留同一会话范围内的进程身份。"""
+    targets = []
+    try:
+        for process, info in iter_scoped_process_info(["exe"]):
+            if info["exe"] and Path(info["exe"]) == executable:
+                targets.append(process)
+                targets.extend(process.children(recursive=True))
+    except (psutil.Error, OSError):
+        return None
+    return targets
+
+
+async def _confirm_exit(tree: list[psutil.Process] | None) -> bool:
+    # 没有捕获到目标时，不能只根据父进程路径消失推断整棵树已退出。
+    if not tree:
+        return False
+    try:
+        async with asyncio.timeout(1):
+            while any(process.is_running() for process in tree):
+                await asyncio.sleep(0.1)
+    except (TimeoutError, psutil.Error, OSError):
+        return False
+    return True
+
+
 async def stop_installation_processes(
     manager: ProcessManager, root: Path, *executables: Path
 ) -> None:
     """同时确认进程树中止结果与镜像路径；异常时保留安装占用。"""
     script_install.assert_no_pending_process(root)
-    stopped = True
+    unconfirmed = []
     try:
         for executable in executables:
+            tree = await asyncio.to_thread(_process_tree, executable)
             try:
-                if not await process_tools.kill_process(executable):
-                    stopped = False
+                if await process_tools.kill_process(executable):
+                    continue
             except Exception as error:
-                stopped = False
                 logger.opt(exception=True).warning(f"中止奇想盒进程失败: {error}")
+            unconfirmed.append(tree)
         try:
             await manager.kill()
         except Exception as error:
             logger.opt(exception=True).warning(f"清理奇想盒进程句柄失败: {error}")
+        # 上游可能在强杀前自行退出。仅在原进程树和安装路径都确认空闲时放行。
+        stopped = True
+        for tree in unconfirmed:
+            if not await _confirm_exit(tree):
+                stopped = False
         for executable in executables:
             if not await process_tools.is_process_stopped(executable):
                 stopped = False
