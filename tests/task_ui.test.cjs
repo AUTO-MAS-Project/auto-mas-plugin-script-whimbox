@@ -146,6 +146,24 @@ test('passes the checkpoint panel to host account and game controls', () => {
   assert.equal(mountPanel('script', true).control('binding').panel.editPhase, 'draft')
 })
 
+test('script switches resolve their labels and hints under the host script scope', () => {
+  const { panel, control } = mountPanel('script')
+  panel.groups.value = [{ name: 'run', hints: [{ field: 'failure_replay_enabled', editable: true }] }]
+  const catalog = JSON.parse(readFileSync(join(dirname(process.argv[2]), '../i18n/zh-CN.json'), 'utf8'))
+  const resolved = new Set()
+  panel.t = key => {
+    const path = key.startsWith('panel.') ? key : 'script.config.' + key
+    const text = catalog['plugins.whimbox_adapter.' + path]
+    if (text) resolved.add(text)
+    return text ?? key
+  }
+  assert.equal(control('Switch', 2)['aria-label'], '运行前更新脚本仓库')
+  assert.equal(control('Switch')['aria-label'], 'OBS 失败回放')
+  for (const field of ['updates.scripts_enabled', 'run.failure_replay_enabled']) {
+    assert.ok(resolved.has(catalog['plugins.whimbox_adapter.script.config.' + field + '.tip']))
+  }
+})
+
 test('leaves installation path validation to the host submission, including after a revert', async () => {
   const { panel, control, guard, phases } = mountPanel('script', true)
   const { info, run, updates } = panel.values.value

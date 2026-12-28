@@ -88,7 +88,7 @@ async def test_script_sync_is_batch_only_and_network_failure_is_nonfatal(
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "case", ["success", "cancel", "full_counter", "after_script_error"]
+    "case", ["success", "cancel", "full_counter", "after_script_error", "failed"]
 )
 async def test_proxy_result_or_cancel_restores_before_releasing_user_lock(
     tmp_path, tmp_path_factory, monkeypatch, case
@@ -136,6 +136,15 @@ async def test_proxy_result_or_cancel_restores_before_releasing_user_lock(
         terminate=AsyncMock(),
         is_running=AsyncMock(return_value=True),
     )
+    if case == "failed":
+        # 上游先发出失败结果，再自行退出。提前强杀会打断正常收尾。
+        exited = asyncio.Event()
+
+        async def stop_after_exit():
+            assert exited.is_set(), "上游正在自行退出"
+
+        launcher.is_running = AsyncMock(side_effect=lambda: not exited.is_set())
+        launcher.terminate = stop_after_exit
     original = '{"original":true}'
     path = tmp_path / "upstream.json"
     path.write_text(original)
@@ -159,6 +168,8 @@ async def test_proxy_result_or_cancel_restores_before_releasing_user_lock(
     class Feed:
         latest_time = datetime.now()
         log_text = "一条龙任务完成: 任务结果如下：\n✅ daily\n任务结束，程序退出\n"
+        if case == "failed":
+            log_text = "一条龙任务完成: 网络超时\n任务结束，程序退出\n"
 
         def __init__(self, callback):
             self.callback = callback
@@ -168,6 +179,8 @@ async def test_proxy_result_or_cancel_restores_before_releasing_user_lock(
             if not cancel:
                 # Also guards the terminal event arriving before start() returns.
                 await self.callback(WhimboxRunEvent(text=self.log_text))
+                if case == "failed":
+                    asyncio.get_running_loop().call_later(0.05, exited.set)
 
         async def stop(self):
             pass
@@ -190,8 +203,14 @@ async def test_proxy_result_or_cancel_restores_before_releasing_user_lock(
     assert path.read_text() == original
     assert restored == [True]
     assert not config.is_locked
-    launcher.terminate.assert_awaited_once()
     assert expander.error is None
+    if case == "failed":
+        assert worker.error is None
+        assert user.info.status == "异常"
+        assert config.data.last_proxy_status == "失败"
+        assert config.data.proxy_times == 0
+        return
+    launcher.terminate.assert_awaited_once()
     if case == "full_counter":
         assert worker.error is not None
         assert config.data.proxy_times == 9999
@@ -285,6 +304,59 @@ async def test_terminal_log_batch_collects_failure_reasons(tmp_path, exit_watche
     assert worker.wait_event.is_set()
     assert worker.cur_user_log.info.status == "Success!"
     assert worker.failure_notes == ["❌ 登录失败", "🛑 网络超时"]
+
+
+@pytest.mark.parametrize("late_child", [False, True])
+@pytest.mark.parametrize("denied", [False, True])
+async def test_failed_tree_stop_reserves_install_after_parent_exits(
+    tmp_path, monkeypatch, late_child, denied
+):
+    from app.utils.common.process import operations
+
+    from whimbox_adapter.tools import launcher
+
+    embedded = launcher.EmbeddedPythonLauncher(tmp_path, use_admin=False)
+    monkeypatch.setattr(embedded.process_manager, "open_process", AsyncMock())
+    monkeypatch.setattr(embedded.process_manager, "kill", AsyncMock())
+    monkeypatch.setattr(script_install, "_pending_processes", {})
+    # 父进程退出后，按 Python 路径复查找不到仍在写配置的辅助进程。
+    child = SimpleNamespace(
+        pid=8202,
+        as_dict=lambda attrs: {
+            "name": "helper.exe",
+            "exe": str(tmp_path / "helper.exe"),
+        },
+        is_running=lambda: True,
+    )
+    children = [] if late_child else [child]
+    parent = SimpleNamespace(
+        pid=8201,
+        as_dict=lambda attrs: {"name": "python.exe", "exe": str(embedded.python_exe)},
+        children=lambda recursive: children.copy(),
+        is_running=lambda: parent in running,
+    )
+    running = [parent, *children]
+
+    async def fail_stop(pid, *, kill_tree):
+        assert pid == parent.pid and kill_tree
+        if late_child:
+            children.append(child)
+            running.append(child)
+        running.remove(parent)
+        if denied:
+            raise PermissionError()
+        return False
+
+    monkeypatch.setattr(operations.psutil, "process_iter", lambda: iter(running))
+    monkeypatch.setattr(operations, "restricted_session", lambda: None)
+    monkeypatch.setattr(operations, "kill_process_by_pid", fail_stop)
+    await embedded.spawn()
+    with pytest.raises(launcher.ProcessCleanupUnconfirmed):
+        await embedded.terminate()
+    assert running == [child]
+    assert await launcher.process_tools.is_process_stopped(embedded.python_exe)
+    with pytest.raises(script_install.InstallUnsafeError):
+        script_install.assert_no_pending_process(tmp_path)
 
 
 async def test_unconfirmed_stop_preserves_overlay_and_reserves_install(

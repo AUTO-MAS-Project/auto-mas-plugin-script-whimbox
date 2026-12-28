@@ -340,6 +340,13 @@ class AutoProxyTask(AutoProxyWorker):
             async with self._replay_before_stop(
                 final=i + 1 == run_limit or not retryable
             ):
+                # failed 与成功一样来自上游退出日志，解释器可能还在收尾。
+                # 停滞、取消等没有退出信号的路径仍直接清理。
+                if self.last_verdict_status == "failed":
+                    with suppress(TimeoutError):
+                        async with asyncio.timeout(3):
+                            while await self.launcher.is_running():
+                                await asyncio.sleep(0.1)
                 await self.launcher.terminate()
             try:
                 await Notify.send_notice(

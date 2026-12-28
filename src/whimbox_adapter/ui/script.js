@@ -216,7 +216,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
       function renderRun() {
         const replay = panel.groups.value.find(group => group.name === 'run')
           ?.hints.find(hint => hint.field === 'failure_replay_enabled')
-        const label = panel.t('script.config.run.failure_replay_enabled.label')
+        const label = panel.t('run.failure_replay_enabled.label')
         return section('run', () => [
           row(() => column(8, () => runNumber('hard_time_limit', 1, h(antd.Space, { size: 'small' }, {
             default: () => [
@@ -242,7 +242,7 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
             }))),
           ]),
           replay && item('run', 'failure_replay_enabled',
-            fieldLabel(label, panel.t('script.config.run.failure_replay_enabled.tip')),
+            fieldLabel(label, panel.t('run.failure_replay_enabled.tip')),
             h(antd.Switch, {
               'aria-label': label,
               checked: read('run', 'failure_replay_enabled') === true,
@@ -265,8 +265,8 @@ var __AUTO_MAS_PLUGIN_MODULE__ = (function () {
         return section('update', () => row(() => [
           column(12, () => updateSwitch('takeover_enabled', t('updateBeforeRun'), t('updateBeforeRunHint'))),
           column(12, () => updateSwitch('scripts_enabled',
-            panel.t('script.config.updates.scripts_enabled.label'),
-            panel.t('script.config.updates.scripts_enabled.tip'))),
+            panel.t('updates.scripts_enabled.label'),
+            panel.t('updates.scripts_enabled.tip'))),
         ]))
       }
 
