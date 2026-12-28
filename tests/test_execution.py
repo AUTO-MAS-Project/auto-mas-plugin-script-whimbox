@@ -306,44 +306,57 @@ async def test_terminal_log_batch_collects_failure_reasons(tmp_path, exit_watche
     assert worker.failure_notes == ["❌ 登录失败", "🛑 网络超时"]
 
 
-@pytest.mark.parametrize("child_alive", [False, True])
+@pytest.mark.parametrize("late_child", [False, True])
 @pytest.mark.parametrize("denied", [False, True])
-async def test_exit_during_termination_checks_descendants(
-    tmp_path, monkeypatch, child_alive, denied
+async def test_failed_tree_stop_reserves_install_after_parent_exits(
+    tmp_path, monkeypatch, late_child, denied
 ):
+    from app.utils.common.process import operations
+
     from whimbox_adapter.tools import launcher
 
     embedded = launcher.EmbeddedPythonLauncher(tmp_path, use_admin=False)
     monkeypatch.setattr(embedded.process_manager, "open_process", AsyncMock())
     monkeypatch.setattr(embedded.process_manager, "kill", AsyncMock())
     monkeypatch.setattr(script_install, "_pending_processes", {})
-    child = SimpleNamespace(is_running=lambda: child_alive)
+    # 父进程退出后，按 Python 路径复查找不到仍在写配置的辅助进程。
+    child = SimpleNamespace(
+        pid=8202,
+        as_dict=lambda attrs: {
+            "name": "helper.exe",
+            "exe": str(tmp_path / "helper.exe"),
+        },
+        is_running=lambda: True,
+    )
+    children = [] if late_child else [child]
     parent = SimpleNamespace(
-        children=lambda recursive: [child], is_running=lambda: False
+        pid=8201,
+        as_dict=lambda attrs: {"name": "python.exe", "exe": str(embedded.python_exe)},
+        children=lambda recursive: children.copy(),
+        is_running=lambda: parent in running,
     )
-    monkeypatch.setattr(
-        "whimbox_adapter.tools.launcher.iter_scoped_process_info",
-        lambda _: iter([(parent, {"exe": str(embedded.python_exe)})]),
-    )
-    kill = (
-        AsyncMock(side_effect=PermissionError())
-        if denied
-        else AsyncMock(return_value=False)
-    )
-    monkeypatch.setattr(launcher.process_tools, "kill_process", kill)
-    monkeypatch.setattr(
-        launcher.process_tools, "is_process_stopped", AsyncMock(return_value=True)
-    )
+    running = [parent, *children]
+
+    async def fail_stop(pid, *, kill_tree):
+        assert pid == parent.pid and kill_tree
+        if late_child:
+            children.append(child)
+            running.append(child)
+        running.remove(parent)
+        if denied:
+            raise PermissionError()
+        return False
+
+    monkeypatch.setattr(operations.psutil, "process_iter", lambda: iter(running))
+    monkeypatch.setattr(operations, "restricted_session", lambda: None)
+    monkeypatch.setattr(operations, "kill_process_by_pid", fail_stop)
     await embedded.spawn()
-    if child_alive:
-        with pytest.raises(launcher.ProcessCleanupUnconfirmed):
-            await embedded.terminate()
-        with pytest.raises(script_install.InstallUnsafeError):
-            script_install.assert_no_pending_process(tmp_path)
-    else:
+    with pytest.raises(launcher.ProcessCleanupUnconfirmed):
         await embedded.terminate()
+    assert running == [child]
+    assert await launcher.process_tools.is_process_stopped(embedded.python_exe)
+    with pytest.raises(script_install.InstallUnsafeError):
         script_install.assert_no_pending_process(tmp_path)
-        assert not embedded.started
 
 
 async def test_unconfirmed_stop_preserves_overlay_and_reserves_install(
@@ -603,9 +616,9 @@ async def test_cross_session_occupancy_defers_restore_without_terminating_other_
     # This installation is still open in the main desktop, not the worker session.
     parent_pid = 8201
     parent_exe = root / executable
-    info = {"name": parent_exe.name, "exe": str(parent_exe)}
-    candidate = SimpleNamespace(pid=parent_pid, as_dict=lambda attrs: info)
-    monkeypatch.setattr(operations.psutil, "process_iter", lambda: iter([candidate]))
+    candidate = SimpleNamespace(pid=parent_pid)
+    candidates = [(candidate, {"name": parent_exe.name, "exe": str(parent_exe)})]
+    monkeypatch.setattr(operations, "iter_process_info", lambda _: iter(candidates))
     monkeypatch.setattr(operations, "restricted_session", lambda: 2)
     monkeypatch.setattr(session, "process_session", lambda pid: {parent_pid: 1}[pid])
     kill_by_pid = AsyncMock(return_value=True)
@@ -632,7 +645,9 @@ async def test_cross_session_occupancy_defers_restore_without_terminating_other_
 
     # A same-name process from a different installation must not block restore.
     different_exe = tmp_path / "other-install" / executable
-    info["exe"] = str(different_exe)
+    candidates[:] = [
+        (candidate, {"name": different_exe.name, "exe": str(different_exe)})
+    ]
     await surface.restore_pending_overlay(finishing_run=True)
     assert surface.config_path.read_bytes() == baseline
     assert not surface.has_pending_overlay()
