@@ -15,7 +15,7 @@ keywords = ["auto-mas-plugin", "auto-mas-id:whimbox_adapter"]
 dependencies = ["auto-mas-core>=5.10.0b4,<5.11"]
 
 [project.urls]
-Changelog = "https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-whimbox/blob/master/CHANGELOG.md"
+Changelog = "https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-whimbox/blob/main/CHANGELOG.md"
 Documentation = "https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-whimbox/blob/master/README.md"
 Homepage = "https://auto-mas.top"
 Repository = "https://github.com/AUTO-MAS-Project/auto-mas-plugin-script-whimbox"

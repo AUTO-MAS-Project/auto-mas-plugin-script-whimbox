@@ -9,4 +9,6 @@
 前端由宿主按 `src/whimbox_adapter/ui/manifest.json` 加载，面板和六种语言资源随插件 wheel 一起交付。
 宿主负责普通字段和通知的保存，专项任务页通过面板提交账号覆盖项。
 
+改动 `src/whimbox_adapter/` 的普通 PR 必须新增一个 [changelog.d](changelog.d/README.md) 碎片，没有用户可见变化时打 `skip-changelog` 标签；日常 PR 不改版本号、根更新日志或已有碎片；发版 PR 手动打 `release` 标签并收录目标分支已有碎片。
+
 测试使用匹配宿主的锁定开发环境，见 README。不要创建提交、推送或发布，除非用户明确要求。
