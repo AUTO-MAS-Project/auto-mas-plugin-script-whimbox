@@ -109,7 +109,7 @@ uv build
 
 CI、演练和发布按插件声明的 `auto-mas-core` 依赖匹配主仓 SDK 标签。手动运行 `publish.yml` 可在 Windows 和 Linux 上严格验收，不会上传 PyPI。
 
-发行记录见 [CHANGELOG.md](CHANGELOG.md)。日常面向用户的改动在 [changelog.d](changelog.d/README.md) 添加更新日志碎片。准备发版 PR 时，更新 `pyproject.toml` 版本号后运行 `python scripts/changelog.py collect`，将生成的版本段及已收录碎片的删除一起提交。插件市场仍按 PyPI 发行版本从 `CHANGELOG.md` 收录更新日志。
+发行记录见 [CHANGELOG.md](CHANGELOG.md)。日常面向用户的改动在 [changelog.d](changelog.d/README.md) 添加更新日志碎片。准备发版 PR 时，先同步目标分支并手动添加 `release` 标签，提升 `pyproject.toml` 版本号后运行 `python scripts/changelog.py collect`，将生成的版本段及已收录碎片的删除一起提交。插件市场仍按 PyPI 发行版本从 `CHANGELOG.md` 收录更新日志。
 
 AUTO-MAS 5.10.0-beta.1 使用适配器 0.1.2。宿主负责提供 SDK，独立安装时需准备同版本 SDK wheel。
 
