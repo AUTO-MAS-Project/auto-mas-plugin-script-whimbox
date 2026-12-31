@@ -128,6 +128,14 @@ class ChangelogTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "不一致"):
             changelog.validate_pr(self.root, base, True)
 
+        self.log.write_text(HISTORY, encoding="utf-8")
+        source = self.root / "src/whimbox_adapter/example.py"
+        source.parent.mkdir(parents=True)
+        source.write_text("# fixture", encoding="utf-8")
+        self.git("add", str(source))
+        with self.assertRaisesRegex(ValueError, "不得修改插件源码"):
+            changelog.validate_pr(self.root, base, True)
+
 
 if __name__ == "__main__":
     unittest.main()

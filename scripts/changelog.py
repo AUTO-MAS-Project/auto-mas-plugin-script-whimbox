@@ -176,14 +176,15 @@ def validate_pr(
     version = read_version((root / "pyproject.toml").read_bytes())
     history = before("CHANGELOG.md")
     current = (root / "CHANGELOG.md").read_bytes()
+    source_changed = bool(
+        git(root, "diff", "--name-only", "--no-renames", base, "--", "src/whimbox_adapter/")
+    )
     if not release:
         if version != old_version or current != history:
             raise ValueError("普通 PR 不得修改版本号或 CHANGELOG.md")
         if any(fragments.get(name) != data for name, data in base_fragments.items()):
             raise ValueError("普通 PR 不得修改或删除已有碎片")
-        if git(
-            root, "diff", "--name-only", "--no-renames", base, "--", "src/whimbox_adapter/"
-        ):
+        if source_changed:
             count = len(fragments.keys() - base_fragments.keys())
             if count > 1 or (count == 0 and not skip_changelog):
                 raise ValueError(
@@ -191,6 +192,8 @@ def validate_pr(
                 )
         return
 
+    if source_changed:
+        raise ValueError("release PR 不得修改插件源码，请先提交普通 PR")
     if version_key(version) <= version_key(old_version):
         raise ValueError("release PR 必须提升版本号")
     if fragments:
