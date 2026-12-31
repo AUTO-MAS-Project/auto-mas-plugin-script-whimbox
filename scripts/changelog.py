@@ -154,7 +154,9 @@ def collect(root: Path, day: date) -> int:
     return len(fragments)
 
 
-def validate_pr(root: Path, base: str, release: bool) -> None:
+def validate_pr(
+    root: Path, base: str, release: bool, skip_changelog: bool = False
+) -> None:
     def before(path: str) -> bytes:
         return git(root, "show", f"{base}:{path}")
 
@@ -179,6 +181,14 @@ def validate_pr(root: Path, base: str, release: bool) -> None:
             raise ValueError("普通 PR 不得修改版本号或 CHANGELOG.md")
         if any(fragments.get(name) != data for name, data in base_fragments.items()):
             raise ValueError("普通 PR 不得修改或删除已有碎片")
+        if git(
+            root, "diff", "--name-only", "--no-renames", base, "--", "src/whimbox_adapter/"
+        ):
+            count = len(fragments.keys() - base_fragments.keys())
+            if count > 1 or (count == 0 and not skip_changelog):
+                raise ValueError(
+                    "插件源码 PR 必须恰好新增一个碎片；无用户可见改动请打 skip-changelog"
+                )
         return
 
     if version_key(version) <= version_key(old_version):
@@ -207,8 +217,9 @@ def check_event(root: Path) -> None:
     base = pr["base"]["sha"]
     if not re.fullmatch(r"[0-9a-f]{40}", base):
         raise ValueError("无效 PR 基线")
-    release = any(label["name"] == "release" for label in pr["labels"])
-    validate_pr(root, base, release)
+    labels = {label["name"] for label in pr["labels"]}
+    release = "release" in labels
+    validate_pr(root, base, release, skip_changelog="skip-changelog" in labels)
     print(f"{'release' if release else '普通'} PR 更新日志检查通过")
 
 

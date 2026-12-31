@@ -90,11 +90,32 @@ class ChangelogTest(unittest.TestCase):
         self.assertTrue(invalid.exists())
 
         self.set_version("2.1.0")
-        invalid.write_text("调整功能", encoding="utf-8")
+        invalid.unlink()
+        (self.root / "README.md").write_text("文档", encoding="utf-8")
+        self.git("add", "README.md")
+        changelog.validate_pr(self.root, base, False)  # 非源码改动不要求碎片
+        source = self.root / "src/whimbox_adapter/example.py"
+        source.parent.mkdir(parents=True)
+        source.write_text("# fixture", encoding="utf-8")
+        self.git("add", str(source))
+        with self.assertRaisesRegex(ValueError, "恰好新增一个"):
+            changelog.validate_pr(self.root, base, False)
+        changelog.validate_pr(self.root, base, False, skip_changelog=True)
+        self.set_version("2.1.1")
+        with self.assertRaisesRegex(ValueError, "不得修改版本号"):
+            changelog.validate_pr(self.root, base, False, skip_changelog=True)
+        self.set_version("2.1.0")
+
+        new = self.fragment("42.change.md", "调整功能")
         changelog.validate_pr(self.root, base, False)
+        extra = self.fragment("43.fix.md", "其他修复")
+        with self.assertRaisesRegex(ValueError, "恰好新增一个"):
+            changelog.validate_pr(self.root, base, False, skip_changelog=True)
+        extra.unlink()
+        new.unlink()
         valid.unlink()
         with self.assertRaisesRegex(ValueError, "已有碎片"):
-            changelog.validate_pr(self.root, base, False)
+            changelog.validate_pr(self.root, base, False, skip_changelog=True)
 
     def test_empty_release_only_bumps_version(self):
         base = self.git("rev-parse", "HEAD").decode().strip()
